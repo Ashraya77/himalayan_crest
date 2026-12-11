@@ -1,0 +1,2 @@
+-- No schema changes. Existing MariaDB databases without Prisma migration history
+-- can record this migration as applied before deploying the auth tables.

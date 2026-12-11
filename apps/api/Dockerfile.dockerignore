@@ -1,0 +1,11 @@
+**
+!package.json
+!package-lock.json
+!apps/
+!apps/api/
+!apps/api/**
+**/node_modules
+**/.env*
+**/dist
+**/coverage
+**/test

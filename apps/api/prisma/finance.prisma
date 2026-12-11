@@ -1,0 +1,221 @@
+enum PaymentType {
+  RECEIPT
+  REFUND
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CARD
+  DIGITAL_WALLET
+  OTHER
+}
+
+enum PaymentStatus {
+  RECORDED
+  VOIDED
+}
+
+enum ExpenseCategory {
+  ACCOMMODATION
+  FOOD
+  TRANSPORTATION
+  PERMIT
+  EQUIPMENT
+  MEDICAL
+  COMMUNICATION
+  MARKETING
+  OFFICE
+  OTHER
+}
+
+enum ExpenseFundingSource {
+  COMPANY
+  TRIP_ADVANCE
+  STAFF_PERSONAL
+}
+
+enum ExpenseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  VOIDED
+}
+
+enum StaffPaymentType {
+  ADVANCE
+  SETTLEMENT
+  REIMBURSEMENT
+}
+
+enum TripAdvanceStatus {
+  OPEN
+  SETTLED
+  VOIDED
+}
+
+model Payment {
+  id                   String        @id @default(uuid()) @db.Char(36)
+  bookingId            String        @map("booking_id") @db.Char(36)
+  reference            String        @unique @db.VarChar(40)
+  type                 PaymentType
+  originalPaymentId    String?       @map("original_payment_id") @db.Char(36)
+  amount               Decimal       @db.Decimal(14, 4)
+  currency             String        @db.Char(3)
+  exchangeRateToNpr    Decimal       @map("exchange_rate_to_npr") @db.Decimal(14, 8)
+  paymentMethod        PaymentMethod @map("payment_method")
+  transactionReference String?       @map("transaction_reference") @db.VarChar(200)
+  transactionDate      DateTime      @map("transaction_date") @db.Date
+  notes                String?       @db.Text
+  recordedById         String        @map("recorded_by_id") @db.Char(36)
+  status               PaymentStatus @default(RECORDED)
+  voidReason           String?       @map("void_reason") @db.Text
+  voidedAt             DateTime?     @map("voided_at") @db.DateTime(3)
+  voidedById           String?       @map("voided_by_id") @db.Char(36)
+  idempotencyKey       String        @unique @map("idempotency_key") @db.Char(36)
+  requestHash          String        @map("request_hash") @db.Char(64)
+  createdAt            DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt            DateTime      @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  booking              Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  originalPayment      Payment?      @relation("PaymentRefunds", fields: [originalPaymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  refunds              Payment[]     @relation("PaymentRefunds")
+  recordedBy           User          @relation("RecordedPayments", fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  voidedBy             User?         @relation("VoidedPayments", fields: [voidedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([bookingId, status, transactionDate])
+  @@index([originalPaymentId, status])
+  @@index([transactionDate, status])
+  @@map("payments")
+}
+
+model Expense {
+  id                String               @id @default(uuid()) @db.Char(36)
+  tripId            String?              @map("trip_id") @db.Char(36)
+  staffAssignmentId String?              @map("staff_assignment_id") @db.Char(36)
+  tripAdvanceId     String?              @map("trip_advance_id") @db.Char(36)
+  category          ExpenseCategory
+  description       String               @db.VarChar(500)
+  amount            Decimal              @db.Decimal(14, 4)
+  currency          String               @db.Char(3)
+  exchangeRateToNpr Decimal              @map("exchange_rate_to_npr") @db.Decimal(14, 8)
+  expenseDate       DateTime             @map("expense_date") @db.Date
+  receiptReference  String?              @map("receipt_reference") @db.VarChar(200)
+  fundingSource     ExpenseFundingSource @map("funding_source")
+  status            ExpenseStatus        @default(PENDING)
+  submittedById     String               @map("submitted_by_id") @db.Char(36)
+  reviewedById      String?              @map("reviewed_by_id") @db.Char(36)
+  reviewedAt        DateTime?            @map("reviewed_at") @db.DateTime(3)
+  rejectionReason   String?              @map("rejection_reason") @db.Text
+  voidReason        String?              @map("void_reason") @db.Text
+  voidedAt          DateTime?            @map("voided_at") @db.DateTime(3)
+  voidedById        String?              @map("voided_by_id") @db.Char(36)
+  notes             String?              @db.Text
+  idempotencyKey    String               @unique @map("idempotency_key") @db.Char(36)
+  requestHash       String               @map("request_hash") @db.Char(64)
+  createdAt         DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime             @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  trip              Trip?                @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  staffAssignment   StaffAssignment?     @relation(fields: [staffAssignmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tripAdvance       TripAdvance?         @relation(fields: [tripAdvanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  submittedBy       User                 @relation("SubmittedExpenses", fields: [submittedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reviewedBy        User?                @relation("ReviewedExpenses", fields: [reviewedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  voidedBy          User?                @relation("VoidedExpenses", fields: [voidedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reimbursements    StaffPayment[]
+
+  @@index([tripId, status, expenseDate])
+  @@index([staffAssignmentId, status])
+  @@index([tripAdvanceId, status])
+  @@index([submittedById, expenseDate])
+  @@index([status, category, expenseDate])
+  @@index([expenseDate, status])
+  @@map("expenses")
+}
+
+model StaffPayment {
+  id                   String           @id @default(uuid()) @db.Char(36)
+  staffAssignmentId    String           @map("staff_assignment_id") @db.Char(36)
+  expenseId            String?          @map("expense_id") @db.Char(36)
+  reference            String           @unique @db.VarChar(40)
+  type                 StaffPaymentType
+  amount               Decimal          @db.Decimal(24, 2)
+  paymentMethod        PaymentMethod    @map("payment_method")
+  paymentDate          DateTime         @map("payment_date") @db.Date
+  transactionReference String?          @map("transaction_reference") @db.VarChar(200)
+  notes                String?          @db.Text
+  recordedById         String           @map("recorded_by_id") @db.Char(36)
+  status               PaymentStatus    @default(RECORDED)
+  voidReason           String?          @map("void_reason") @db.Text
+  voidedAt             DateTime?        @map("voided_at") @db.DateTime(3)
+  voidedById           String?          @map("voided_by_id") @db.Char(36)
+  idempotencyKey       String           @unique @map("idempotency_key") @db.Char(36)
+  requestHash          String           @map("request_hash") @db.Char(64)
+  createdAt            DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt            DateTime         @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  staffAssignment      StaffAssignment  @relation(fields: [staffAssignmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  expense              Expense?         @relation(fields: [expenseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recordedBy           User             @relation("RecordedStaffPayments", fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  voidedBy             User?            @relation("VoidedStaffPayments", fields: [voidedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([staffAssignmentId, status, paymentDate])
+  @@index([expenseId, status])
+  @@index([paymentDate, status])
+  @@map("staff_payments")
+}
+
+model TripAdvance {
+  id                String              @id @default(uuid()) @db.Char(36)
+  tripId            String              @map("trip_id") @db.Char(36)
+  staffAssignmentId String              @map("staff_assignment_id") @db.Char(36)
+  reference         String              @unique @db.VarChar(40)
+  amount            Decimal             @db.Decimal(24, 2)
+  issuedAt          DateTime            @default(now()) @map("issued_at") @db.DateTime(3)
+  issuedById        String              @map("issued_by_id") @db.Char(36)
+  returnedAmount    Decimal             @default(0) @map("returned_amount") @db.Decimal(24, 2)
+  returnedAt        DateTime?           @map("returned_at") @db.DateTime(3)
+  status            TripAdvanceStatus   @default(OPEN)
+  settledAt         DateTime?           @map("settled_at") @db.DateTime(3)
+  settledById       String?             @map("settled_by_id") @db.Char(36)
+  voidReason        String?             @map("void_reason") @db.Text
+  voidedAt          DateTime?           @map("voided_at") @db.DateTime(3)
+  voidedById        String?             @map("voided_by_id") @db.Char(36)
+  notes             String?             @db.Text
+  idempotencyKey    String              @unique @map("idempotency_key") @db.Char(36)
+  requestHash       String              @map("request_hash") @db.Char(64)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime            @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  trip              Trip                @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  staffAssignment   StaffAssignment     @relation(fields: [staffAssignmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  issuedBy          User                @relation("IssuedTripAdvances", fields: [issuedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  settledBy         User?               @relation("SettledTripAdvances", fields: [settledById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  voidedBy          User?               @relation("VoidedTripAdvances", fields: [voidedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  expenses          Expense[]
+  returns           TripAdvanceReturn[]
+
+  @@index([tripId, status])
+  @@index([staffAssignmentId, status])
+  @@index([status, issuedAt])
+  @@index([issuedAt, status])
+  @@map("trip_advances")
+}
+
+model TripAdvanceReturn {
+  id             String        @id @default(uuid()) @db.Char(36)
+  tripAdvanceId  String        @map("trip_advance_id") @db.Char(36)
+  amount         Decimal       @db.Decimal(24, 2)
+  returnedAt     DateTime      @default(now()) @map("returned_at") @db.DateTime(3)
+  recordedById   String        @map("recorded_by_id") @db.Char(36)
+  status         PaymentStatus @default(RECORDED)
+  voidReason     String?       @map("void_reason") @db.Text
+  voidedAt       DateTime?     @map("voided_at") @db.DateTime(3)
+  voidedById     String?       @map("voided_by_id") @db.Char(36)
+  notes          String?       @db.Text
+  idempotencyKey String        @unique @map("idempotency_key") @db.Char(36)
+  requestHash    String        @map("request_hash") @db.Char(64)
+  tripAdvance    TripAdvance   @relation(fields: [tripAdvanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recordedBy     User          @relation("RecordedAdvanceReturns", fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  voidedBy       User?         @relation("VoidedAdvanceReturns", fields: [voidedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tripAdvanceId, status, returnedAt])
+  @@index([returnedAt, status])
+  @@map("trip_advance_returns")
+}

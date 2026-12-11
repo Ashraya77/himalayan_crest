@@ -1,0 +1,108 @@
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Media {
+  id                String         @id @default(uuid()) @db.Char(36)
+  originalFilename  String         @map("original_filename") @db.VarChar(255)
+  storageKey        String         @unique @map("storage_key") @db.VarChar(50)
+  mimeType          String         @map("mime_type") @db.VarChar(40)
+  sizeBytes         Int            @map("size_bytes")
+  width             Int?
+  height            Int?
+  altText           String?        @map("alt_text") @db.VarChar(250)
+  caption           String?        @db.VarChar(500)
+  uploadedById      String         @map("uploaded_by_id") @db.Char(36)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  uploadedBy        User           @relation(fields: [uploadedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  destinationCovers Destination[]
+  packageCovers     TrekPackage[]
+  packageImages     PackageImage[]
+  blogCovers        BlogPost[]
+  testimonials      Testimonial[]
+
+  @@index([createdAt, id])
+  @@map("media")
+}
+
+model BlogPost {
+  id              String            @id @default(uuid()) @db.Char(36)
+  title           String            @db.VarChar(200)
+  slug            String            @unique @db.VarChar(180)
+  excerpt         String            @db.VarChar(500)
+  content         String            @db.LongText
+  coverMediaId    String?           @map("cover_media_id") @db.Char(36)
+  authorName      String?           @map("author_name") @db.VarChar(200)
+  tags            Json
+  status          PublicationStatus @default(DRAFT)
+  isFeatured      Boolean           @default(false) @map("is_featured")
+  metaTitle       String?           @map("meta_title") @db.VarChar(200)
+  metaDescription String?           @map("meta_description") @db.VarChar(500)
+  publishedAt     DateTime?         @map("published_at") @db.DateTime(3)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime          @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  coverMedia      Media?            @relation(fields: [coverMediaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([status, publishedAt])
+  @@index([status, isFeatured, publishedAt])
+  @@map("blog_posts")
+}
+
+model Testimonial {
+  id           String       @id @default(uuid()) @db.Char(36)
+  customerName String       @map("customer_name") @db.VarChar(200)
+  country      String?      @db.Char(2)
+  packageId    String?      @map("package_id") @db.Char(36)
+  mediaId      String?      @map("media_id") @db.Char(36)
+  rating       Int
+  review       String       @db.Text
+  source       String?      @db.VarChar(200)
+  sourceUrl    String?      @map("source_url") @db.VarChar(2048)
+  isPublished  Boolean      @default(false) @map("is_published")
+  isFeatured   Boolean      @default(false) @map("is_featured")
+  sortOrder    Int          @default(0) @map("sort_order")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  package      TrekPackage? @relation(fields: [packageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  media        Media?       @relation(fields: [mediaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([isPublished, sortOrder])
+  @@index([packageId, isPublished, sortOrder])
+  @@map("testimonials")
+}
+
+model Faq {
+  id        String       @id @default(uuid()) @db.Char(36)
+  packageId String?      @map("package_id") @db.Char(36)
+  question  String       @db.VarChar(300)
+  answer    String       @db.Text
+  category  String?      @db.VarChar(100)
+  sortOrder Int          @default(0) @map("sort_order")
+  isActive  Boolean      @default(false) @map("is_active")
+  createdAt DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  package   TrekPackage? @relation(fields: [packageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([packageId, isActive, sortOrder])
+  @@map("faqs")
+}
+
+model BusinessProfile {
+  id          Int      @id
+  name        String   @db.VarChar(200)
+  description String?  @db.VarChar(500)
+  email       String?  @db.VarChar(254)
+  phones      Json
+  whatsapp    String?  @db.VarChar(32)
+  address     String?  @db.VarChar(500)
+  socialLinks Json     @map("social_links")
+  latitude    Decimal? @db.Decimal(9, 6)
+  longitude   Decimal? @db.Decimal(9, 6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("business_profile")
+}

@@ -1,0 +1,91 @@
+enum TripType {
+  PRIVATE
+  GROUP
+}
+
+enum TripStatus {
+  PLANNED
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum AssignmentRole {
+  LEAD_GUIDE
+  ASSISTANT_GUIDE
+  PORTER
+  OTHER
+}
+
+enum AssignmentStatus {
+  ASSIGNED
+  ACCEPTED
+  COMPLETED
+  CANCELLED
+}
+
+model Trip {
+  id                 String            @id @default(uuid()) @db.Char(36)
+  reference          String            @unique @db.VarChar(32)
+  packageId          String            @map("package_id") @db.Char(36)
+  title              String            @db.VarChar(200)
+  type               TripType
+  startDate          DateTime          @map("start_date") @db.Date
+  endDate            DateTime          @map("end_date") @db.Date
+  capacity           Int
+  status             TripStatus        @default(PLANNED)
+  itinerarySnapshot  Json              @map("itinerary_snapshot")
+  notes              String?           @db.Text
+  startedAt          DateTime?         @map("started_at") @db.DateTime(3)
+  completedAt        DateTime?         @map("completed_at") @db.DateTime(3)
+  cancelledAt        DateTime?         @map("cancelled_at") @db.DateTime(3)
+  cancellationReason String?           @map("cancellation_reason") @db.Text
+  createdAt          DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime          @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  package            TrekPackage       @relation(fields: [packageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  bookings           Booking[]
+  assignments        StaffAssignment[]
+  expenses           Expense[]
+  advances           TripAdvance[]
+  tasks              TripTask[]
+  permits            Permit[]
+  updates            TripUpdate[]
+  incidents          TripIncident[]
+
+  @@index([packageId, startDate])
+  @@index([status, startDate])
+  @@index([type, startDate])
+  @@index([startDate, endDate])
+  @@map("trips")
+}
+
+model StaffAssignment {
+  id            String           @id @default(uuid()) @db.Char(36)
+  tripId        String           @map("trip_id") @db.Char(36)
+  staffMemberId String           @map("staff_member_id") @db.Char(36)
+  role          AssignmentRole
+  startDate     DateTime         @map("start_date") @db.Date
+  endDate       DateTime         @map("end_date") @db.Date
+  /// Amount in Nepalese rupees (NPR).
+  dailyRate     Decimal          @map("daily_rate") @db.Decimal(12, 2)
+  payableDays   Int              @map("payable_days")
+  /// Amount in Nepalese rupees (NPR).
+  allowance     Decimal          @default(0) @db.Decimal(12, 2)
+  status        AssignmentStatus @default(ASSIGNED)
+  notes         String?          @db.Text
+  createdAt     DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime         @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  trip          Trip             @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  staffMember   StaffMember      @relation(fields: [staffMemberId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  expenses      Expense[]
+  advances      TripAdvance[]
+  payments      StaffPayment[]
+  tasks         TripTask[]
+  updates       TripUpdate[]
+  incidents     TripIncident[]
+
+  @@index([tripId, status, role])
+  @@index([staffMemberId, status, startDate, endDate])
+  @@map("staff_assignments")
+}

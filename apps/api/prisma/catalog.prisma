@@ -1,0 +1,125 @@
+enum PackageType {
+  TREKKING
+  TOUR
+  EXPEDITION
+  DAY_HIKE
+  OTHER
+}
+
+enum Difficulty {
+  EASY
+  MODERATE
+  CHALLENGING
+  DIFFICULT
+}
+
+enum PackageStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Destination {
+  id            String        @id @default(uuid()) @db.Char(36)
+  name          String        @db.VarChar(200)
+  slug          String        @unique @db.VarChar(180)
+  description   String?       @db.Text
+  coverImageUrl String?       @map("cover_image_url") @db.VarChar(2048)
+  isActive      Boolean       @default(true) @map("is_active")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  packages      TrekPackage[]
+  coverMediaId  String?       @map("cover_media_id") @db.Char(36)
+  coverMedia    Media?        @relation(fields: [coverMediaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([isActive, name])
+  @@map("destinations")
+}
+
+model TrekPackage {
+  id                String         @id @default(uuid()) @db.Char(36)
+  destinationId     String         @map("destination_id") @db.Char(36)
+  title             String         @db.VarChar(200)
+  slug              String         @unique @db.VarChar(180)
+  summary           String         @db.VarChar(500)
+  description       String         @db.LongText
+  type              PackageType
+  difficulty        Difficulty
+  durationDays      Int            @map("duration_days")
+  maxAltitudeMeters Int?           @map("max_altitude_meters")
+  startingPrice     Decimal        @map("starting_price") @db.Decimal(14, 4)
+  currency          String         @db.Char(3)
+  minGroupSize      Int?           @map("min_group_size")
+  maxGroupSize      Int?           @map("max_group_size")
+  startingLocation  String?        @map("starting_location") @db.VarChar(200)
+  endingLocation    String?        @map("ending_location") @db.VarChar(200)
+  accommodation     String?        @db.Text
+  meals             String?        @db.Text
+  transportation    String?        @db.Text
+  bestMonths        Json           @map("best_months")
+  highlights        Json
+  inclusions        Json
+  exclusions        Json
+  coverImageUrl     String?        @map("cover_image_url") @db.VarChar(2048)
+  metaTitle         String?        @map("meta_title") @db.VarChar(200)
+  metaDescription   String?        @map("meta_description") @db.VarChar(500)
+  status            PackageStatus  @default(DRAFT)
+  isFeatured        Boolean        @default(false) @map("is_featured")
+  publishedAt       DateTime?      @map("published_at") @db.DateTime(3)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  destination       Destination    @relation(fields: [destinationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  itinerary         ItineraryDay[]
+  images            PackageImage[]
+  inquiries         Inquiry[]
+  bookings          Booking[]
+  trips             Trip[]
+  coverMediaId      String?        @map("cover_media_id") @db.Char(36)
+  coverMedia        Media?         @relation(fields: [coverMediaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  faqs              Faq[]
+  testimonials      Testimonial[]
+
+  @@index([destinationId, status])
+  @@index([status, publishedAt])
+  @@index([status, isFeatured, publishedAt])
+  @@index([status, type, difficulty, durationDays])
+  @@map("trek_packages")
+}
+
+model ItineraryDay {
+  id                     String      @id @default(uuid()) @db.Char(36)
+  packageId              String      @map("package_id") @db.Char(36)
+  dayNumber              Int         @map("day_number")
+  title                  String      @db.VarChar(200)
+  description            String      @db.Text
+  startingLocation       String?     @map("starting_location") @db.VarChar(200)
+  endingLocation         String?     @map("ending_location") @db.VarChar(200)
+  altitudeMeters         Int?        @map("altitude_meters")
+  walkingDurationMinutes Int?        @map("walking_duration_minutes")
+  distanceKm             Decimal?    @map("distance_km") @db.Decimal(10, 3)
+  accommodation          String?     @db.VarChar(500)
+  meals                  Json
+  createdAt              DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt              DateTime    @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  package                TrekPackage @relation(fields: [packageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([packageId, dayNumber])
+  @@map("itinerary_days")
+}
+
+model PackageImage {
+  id        String      @id @default(uuid()) @db.Char(36)
+  packageId String      @map("package_id") @db.Char(36)
+  imageUrl  String      @map("image_url") @db.VarChar(2048)
+  altText   String?     @map("alt_text") @db.VarChar(250)
+  caption   String?     @db.VarChar(500)
+  sortOrder Int         @map("sort_order")
+  createdAt DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime    @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  package   TrekPackage @relation(fields: [packageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  mediaId   String?     @map("media_id") @db.Char(36)
+  media     Media?      @relation(fields: [mediaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([packageId, sortOrder])
+  @@map("package_images")
+}

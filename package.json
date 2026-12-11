@@ -24,5 +24,10 @@
     "prettier": "^3.10.2",
     "turbo": "^2.11.14"
   },
-  "packageManager": "npm@10.9.9"
+  "packageManager": "npm@10.9.9",
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
+  }
 }

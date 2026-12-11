@@ -1,0 +1,59 @@
+enum StaffType {
+  GUIDE
+  ASSISTANT_GUIDE
+  PORTER
+  OTHER
+}
+
+enum EmploymentType {
+  PERMANENT
+  FREELANCE
+  SEASONAL
+}
+
+model StaffMember {
+  id                    String              @id @default(uuid()) @db.Char(36)
+  userId                String?             @unique @map("user_id") @db.Char(36)
+  fullName              String              @map("full_name") @db.VarChar(200)
+  phone                 String              @db.VarChar(32)
+  email                 String?             @db.VarChar(254)
+  photoUrl              String?             @map("photo_url") @db.VarChar(2048)
+  type                  StaffType
+  employmentType        EmploymentType      @map("employment_type")
+  licenseNumber         String?             @map("license_number") @db.VarChar(100)
+  licenseExpiresAt      DateTime?           @map("license_expires_at") @db.Date
+  languages             Json
+  expertise             Json
+  yearsOfExperience     Int?                @map("years_of_experience")
+  /// Amount in Nepalese rupees (NPR).
+  dailyRate             Decimal?            @map("daily_rate") @db.Decimal(12, 2)
+  emergencyContactName  String?             @map("emergency_contact_name") @db.VarChar(200)
+  emergencyContactPhone String?             @map("emergency_contact_phone") @db.VarChar(32)
+  isActive              Boolean             @default(true) @map("is_active")
+  notes                 String?             @db.Text
+  createdAt             DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt             DateTime            @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  user                  User?               @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  availability          StaffAvailability[]
+  assignments           StaffAssignment[]
+
+  @@index([type, isActive])
+  @@index([employmentType, isActive])
+  @@index([isActive, fullName])
+  @@map("staff_members")
+}
+
+/// Inclusive calendar-date range of staff unavailability.
+model StaffAvailability {
+  id            String      @id @default(uuid()) @db.Char(36)
+  staffMemberId String      @map("staff_member_id") @db.Char(36)
+  startDate     DateTime    @map("start_date") @db.Date
+  endDate       DateTime    @map("end_date") @db.Date
+  reason        String?     @db.VarChar(500)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  staffMember   StaffMember @relation(fields: [staffMemberId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([staffMemberId, startDate, endDate])
+  @@map("staff_availability")
+}
