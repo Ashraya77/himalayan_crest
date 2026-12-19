@@ -1,36 +1,21 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Himalayan Crest admin
 
-## Getting Started
+Run the NestJS API and its MariaDB database first. From the repository root, run `npm run dev --workspace @himalayan-crest/admin` and visit http://localhost:3001. Use Node 22 and an existing business admin account. Guide and super admin accounts have separate permissions.
 
-First, run the development server:
+## API connection
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+On localhost the browser uses http://localhost:4000/api/v1 by default. For another deployment set `NEXT_PUBLIC_API_URL` to the API origin at build time. A trailing `/api/v1` is also accepted. Outside localhost an unset value uses the site's own `/api/v1` path. Configure the API's trusted origins to include the exact admin origin. Keep both hosts on the same site so browser cookies can accompany requests. Use localhost consistently during development.
 
-Open [http://localhost:3001](http://localhost:3001) with your browser. The local NestJS API and Better Auth are served from `http://localhost:4000`.
+The browser checks the Better Auth session before requesting admin records. Authorization remains with the NestJS controllers. Sign-in supports existing authenticator and backup-code challenges. Password change appears when the session user carries `mustChangePassword`. The client stores no credentials in local storage.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Workspace
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Overview shows open inquiries, pending bookings, active trips, upcoming departures, the first four scheduled follow-ups in the next seven days and five recent inquiries. Times use Asia/Kathmandu.
+- Inquiries supports search, status filters, creation, editing and separate status changes. Conversion to a booking is outside this release.
+- Bookings, departures and staff provide paged, read-only views. Open a departure to see linked bookings and occupancy.
 
-## Learn More
+## Checks
 
-To learn more about Next.js, take a look at the following resources:
+From this directory run `npm run check-types`, `npm run lint`, `node --experimental-strip-types --test tests/operations.test.mjs` and `npm run build`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+For a live smoke test, use an isolated test database. Sign in, create a test inquiry with a follow-up, edit its notes and change its status. Reload to verify persistence. Confirm sign-out and check that an unauthorized role receives no business data.
