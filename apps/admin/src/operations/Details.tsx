@@ -6,7 +6,7 @@ import { queries } from "./query/options";
 import { useConfirmBooking } from "./query/mutations";
 import { date, label, type Panel } from "./model";
 import { Badge, Info, State } from "./ui";
-import { BookingRow } from "./Directory";
+import BookingRow from "./BookingRow";
 import type { Open } from "./Overview";
 
 function Trip({ id, open }: { id: string; open: Open }) {
@@ -46,7 +46,7 @@ type Actions = {
 };
 export default function Details(
   props: Actions & {
-    panel: Exclude<Panel, { kind: "Menu" | "Inquiry" }>;
+    panel: Exclude<Panel, { kind: "Menu" | "Inquiry" | "Commands" }>;
     open: Open;
   },
 ) {

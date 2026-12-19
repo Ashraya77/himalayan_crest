@@ -7,17 +7,14 @@ import {
   retryRead,
 } from "../src/operations/query/client.ts";
 import { keys } from "../src/operations/query/keys.ts";
-import {
-  listOptions,
-  sessionOptions,
-  queries,
-} from "../src/operations/query/options.ts";
+import { listOptions, queries } from "../src/operations/query/options.ts";
 import {
   bookingMutation,
   inquiryMutation,
   travelerMutation,
   periodMutation,
 } from "../src/operations/query/mutations.ts";
+import { sessionOptions } from "../src/operations/query/session.ts";
 import { RequestError } from "../src/operations/api.ts";
 
 globalThis.window = { location: { hostname: "localhost" } };
@@ -239,4 +236,55 @@ test("a version conflict retains the draft's source and forces a fresh read on r
   );
   assert.equal(c.getQueryData(detail.queryKey).inquiry.updatedAt, "old");
   assert.equal((await c.fetchQuery(detail)).inquiry.updatedAt, "new");
+});
+
+test("a late write cannot repopulate a signed-out workspace", async (t) => {
+  const scope = createScope();
+  const dispose = scope.mount();
+  const response = Promise.withResolvers();
+  const sent = Promise.withResolvers();
+  t.mock.method(globalThis, "fetch", (_url, options) => {
+    assert.equal(options.credentials, "include");
+    assert.equal(
+      new Headers(options.headers).get("content-type"),
+      "application/json",
+    );
+    sent.resolve();
+    return response.promise;
+  });
+  const { client } = scope;
+  const operation = write(client, inquiryMutation(client), {
+    body: { fullName: "A", source: "EMAIL" },
+  });
+  await sent.promise;
+  dispose();
+  await Promise.resolve();
+  response.resolve(Response.json({ inquiry: { id: "a" } }, { status: 201 }));
+  await operation;
+  assert.equal(client.getQueryData(keys.inquiry("a")), undefined);
+});
+
+test("generated directories keep the configured API origin and supported filters", async (t) => {
+  const previous = process.env.NEXT_PUBLIC_API_URL;
+  process.env.NEXT_PUBLIC_API_URL = "https://api.example.test/api/v1/";
+  t.after(() => {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+    else process.env.NEXT_PUBLIC_API_URL = previous;
+  });
+  const seen = [];
+  const client = setup(t, async (url, options) => {
+    seen.push(new URL(url));
+    assert.equal(options.credentials, "include");
+    return Response.json({ total: 0 });
+  });
+  await client.fetchQuery(
+    listOptions("Departures", { filter: "upcoming", search: "a + b" }),
+  );
+  await client.fetchQuery(listOptions("Team", { filter: "INACTIVE" }));
+  assert.equal(seen[0].origin, "https://api.example.test");
+  assert.equal(seen[0].pathname, "/api/v1/admin/trips");
+  assert.equal(seen[0].searchParams.get("period"), "upcoming");
+  assert.equal(seen[0].searchParams.get("search"), "a + b");
+  assert.equal(seen[1].pathname, "/api/v1/staff");
+  assert.equal(seen[1].searchParams.get("isActive"), "false");
 });

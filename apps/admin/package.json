@@ -5,26 +5,48 @@
   "scripts": {
     "dev": "next dev --port 3001",
     "build": "next build",
-    "start": "next start --port 3001",
+    "start": "node scripts/preview-export.mjs",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "check-types": "tsc --noEmit"
+    "test": "npm run test:unit && npm run test:integration",
+    "check-types": "tsc --noEmit",
+    "api:generate": "npm run build -w @himalayan-crest/api && node scripts/generate-api.mjs",
+    "api:check": "npm run build -w @himalayan-crest/api && node scripts/generate-api.mjs --check",
+    "test:unit": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:integration": "vitest run",
+    "test:e2e": "playwright test",
+    "build:measure": "node scripts/measure-export.mjs"
   },
   "dependencies": {
+    "@fullcalendar/react": "7.2.0",
+    "@hookform/resolvers": "7.0.12",
     "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-table": "8.21.3",
+    "cmdk": "1.1.1",
     "next": "16.5.0",
+    "nuqs": "2.10.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.93.0",
+    "recharts": "3.11.3",
+    "sonner": "2.0.8",
+    "temporal-polyfill": "1.0.7",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
+    "@playwright/test": "1.66.1",
     "@tanstack/react-query-devtools": "^5.108.9",
-    "@types/node": "^20",
+    "@testing-library/dom": "10.4.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/node": "22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
-    "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "jsdom": "31.3.0",
+    "msw": "3.0.12",
+    "orval": "8.54.0",
+    "typescript": "^5",
+    "vitest": "5.1.2"
   }
 }

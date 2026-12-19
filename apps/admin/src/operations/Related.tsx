@@ -1,6 +1,10 @@
 import { useState, type ReactNode } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { availabilitySchema, travelerSchema } from "./forms/schemas";
+import { Field, applyFieldErrors } from "./forms/Field";
 import { useQuery } from "@tanstack/react-query";
-import { failure } from "./api";
+import { failedInDialog, savedInDialog } from "./notifications";
 import { date, label, type Booking } from "./model";
 import { queries } from "./query/options";
 import { useTraveler, usePeriod } from "./query/mutations";
@@ -56,17 +60,25 @@ function Finance({ id }: { id: string }) {
     />
   );
 }
-function Feedback({ error, success }: { error: unknown; success: boolean }) {
-  return error ? (
-    <p role="alert">{failure(error)}</p>
-  ) : success ? (
-    <small role="status">Changes saved.</small>
-  ) : null;
-}
 function Travelers({ booking }: { booking: Booking }) {
   const result = useQuery(queries.travelers(booking.id));
   const mutation = useTraveler(booking.id);
   const [edit, setEdit] = useState<Traveler>();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(travelerSchema),
+    defaultValues: { fullName: "" },
+  });
+  function editTraveler(person?: Traveler) {
+    mutation.reset();
+    reset({ fullName: person?.fullName ?? "" });
+    setEdit(person);
+  }
   if (!result.data) return <State {...result} />;
   const people = result.data.travelers;
   const editable = ["PENDING", "CONFIRMED"].includes(booking.status);
@@ -81,10 +93,7 @@ function Travelers({ booking }: { booking: Booking }) {
               <button
                 className="link"
                 disabled={mutation.isPending}
-                onClick={() => {
-                  mutation.reset();
-                  setEdit(person);
-                }}
+                onClick={() => editTraveler(person)}
               >
                 Edit
               </button>
@@ -99,7 +108,13 @@ function Travelers({ booking }: { booking: Booking }) {
                   )
                     mutation.mutate(
                       { id: person.id, remove: true },
-                      { onSuccess: () => setEdit(undefined) },
+                      {
+                        onSuccess: () => {
+                          editTraveler();
+                          savedInDialog("Traveler removed.");
+                        },
+                        onError: failedInDialog,
+                      },
                     );
                 }}
               >
@@ -111,33 +126,30 @@ function Travelers({ booking }: { booking: Booking }) {
       ))}
       {editable && (edit || people.length < booking.groupSize) && (
         <form
-          key={edit?.id ?? "new"}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const form = e.currentTarget;
-            const fullName = String(new FormData(form).get("fullName")).trim();
-            if (!fullName || mutation.isPending) return;
+          noValidate
+          onSubmit={handleSubmit(({ fullName }) => {
+            if (mutation.isPending) return;
             mutation.mutate(
               { id: edit?.id, fullName },
               {
                 onSuccess: () => {
-                  form.reset();
+                  reset({ fullName: "" });
                   setEdit(undefined);
+                  savedInDialog(edit ? "Traveler updated." : "Traveler added.");
+                },
+                onError: (error) => {
+                  if (!applyFieldErrors(error, ["fullName"], setError))
+                    failedInDialog(error);
                 },
               },
             );
-          }}
+          })}
         >
-          <label>
-            Traveler name
-            <input
-              name="fullName"
-              maxLength={200}
-              required
-              pattern=".*\S.*"
-              defaultValue={edit?.fullName}
-            />
-          </label>
+          <Field label="Traveler name" error={errors.fullName?.message}>
+            {(a11y) => (
+              <input maxLength={200} {...register("fullName")} {...a11y} />
+            )}
+          </Field>
           <div className="relatedRow">
             <button className="primary" disabled={mutation.isPending}>
               {edit ? "Save name" : "Add traveler"}
@@ -146,10 +158,7 @@ function Travelers({ booking }: { booking: Booking }) {
               <button
                 type="button"
                 disabled={mutation.isPending}
-                onClick={() => {
-                  mutation.reset();
-                  setEdit(undefined);
-                }}
+                onClick={() => editTraveler()}
               >
                 Cancel
               </button>
@@ -157,7 +166,6 @@ function Travelers({ booking }: { booking: Booking }) {
           </div>
         </form>
       )}
-      <Feedback error={mutation.error} success={mutation.isSuccess} />
     </>
   );
 }
@@ -180,7 +188,18 @@ export function BookingSections({ booking }: { booking: Booking }) {
 function Periods({ id }: { id: string }) {
   const result = useQuery(queries.availability(id));
   const mutation = usePeriod(id);
-  const [start, setStart] = useState("");
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(availabilitySchema),
+    defaultValues: { startDate: "", endDate: "", reason: "" },
+  });
+  const start = useWatch({ control, name: "startDate" });
   if (!result.data) return <State {...result} />;
   return (
     <>
@@ -198,7 +217,14 @@ function Periods({ id }: { id: string }) {
             disabled={mutation.isPending}
             onClick={() => {
               if (window.confirm("Remove this unavailable period?"))
-                mutation.mutate({ remove: period.id });
+                mutation.mutate(
+                  { remove: period.id },
+                  {
+                    onSuccess: () =>
+                      savedInDialog("Unavailable dates removed."),
+                    onError: failedInDialog,
+                  },
+                );
             }}
           >
             Remove
@@ -206,50 +232,56 @@ function Periods({ id }: { id: string }) {
         </div>
       ))}
       <form
-        onSubmit={(e) => {
-          e.preventDefault();
+        noValidate
+        onSubmit={handleSubmit(({ startDate, endDate, reason }) => {
           if (mutation.isPending) return;
-          const form = e.currentTarget;
-          const fields = new FormData(form);
           mutation.mutate(
-            {
-              startDate: start,
-              endDate: String(fields.get("end")),
-              reason: String(fields.get("reason")).trim() || null,
-            },
+            { startDate, endDate, reason: reason || null },
             {
               onSuccess: () => {
-                form.reset();
-                setStart("");
+                reset();
+                savedInDialog("Unavailable dates added.");
+              },
+              onError: (error) => {
+                if (
+                  !applyFieldErrors(
+                    error,
+                    ["startDate", "endDate", "reason"],
+                    setError,
+                  )
+                )
+                  failedInDialog(error);
               },
             },
           );
-        }}
+        })}
       >
         <div className="pair">
-          <label>
-            Unavailable from
-            <input
-              required
-              type="date"
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-            />
-          </label>
-          <label>
-            Through
-            <input required type="date" name="end" min={start} />
-          </label>
+          <Field label="Unavailable from" error={errors.startDate?.message}>
+            {(a11y) => (
+              <input type="date" {...register("startDate")} {...a11y} />
+            )}
+          </Field>
+          <Field label="Through" error={errors.endDate?.message}>
+            {(a11y) => (
+              <input
+                type="date"
+                min={start}
+                {...register("endDate")}
+                {...a11y}
+              />
+            )}
+          </Field>
         </div>
-        <label>
-          Reason (optional)
-          <input name="reason" maxLength={500} />
-        </label>
+        <Field label="Reason (optional)" error={errors.reason?.message}>
+          {(a11y) => (
+            <input maxLength={500} {...register("reason")} {...a11y} />
+          )}
+        </Field>
         <button className="primary" disabled={mutation.isPending}>
           Add unavailable dates
         </button>
       </form>
-      <Feedback error={mutation.error} success={mutation.isSuccess} />
     </>
   );
 }

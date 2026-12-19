@@ -183,8 +183,7 @@ body {
   & .tripFacts,
   & .tripFacts span,
   & .eyebrow,
-  & .when,
-  & .toast {
+  & .when {
     display: flex;
     align-items: center;
   }
@@ -668,18 +667,6 @@ body {
   & footer {
     gap: 22px;
     justify-content: flex-end;
-  }
-  & .toast {
-    position: fixed;
-    bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: #123258;
-    color: white;
-    padding: 12px 19px;
-    gap: 10px;
-    white-space: nowrap;
-    border-radius: 9px;
   }
   @media (max-width: 1200px) {
     --rail: 201px;
@@ -1335,4 +1322,53 @@ body:has(.hcDesk dialog[open]) {
     width: 68%;
     justify-self: start;
   }
+}
+
+.hcDesk {
+  & .directoryTools {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 12px 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  & .directoryTools label { display: flex; align-items: center; gap: 6px; }
+  & .directoryTools summary { cursor: pointer; }
+  & .tableScroll { overflow-x: auto; }
+  & .tableScroll table { width: 100%; border-collapse: collapse; }
+  & .tableScroll :is(th, td) { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--line); }
+  & .tableScroll th { color: var(--muted); font-size: 0.8rem; }
+  & .tableScroll td:first-child { min-width: 9rem; }
+  & .tableScroll td:first-child button { text-align: left; }
+}
+
+.hcDesk {
+  & .analytics summary, & .calendarList summary { cursor: pointer; font-weight: 650; }
+  & .analytics p { color: var(--muted); }
+  & .calendarModes { margin-block: 0 12px; }
+  & .calendarGrid { overflow: auto; }
+  & .calendarGrid > div { min-width: 32rem; }
+  & .calendarEvent { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; text-align: start; }
+  & .calendarList { margin-top: 1rem; }
+}
+
+.hcDesk {
+  & .commandTrigger { white-space: nowrap; }
+  & [cmdk-list] { max-height: min(54vh, 24rem); overflow: auto; }
+  & [cmdk-input] { width: 100%; }
+  & [cmdk-item], & .commandHint, & [cmdk-empty] { padding: 8px 10px; }
+  & [cmdk-item] { cursor: pointer; border-radius: 6px; }
+  & [cmdk-item][data-selected="true"] { background: var(--line); }
+  & [cmdk-group-heading], & .commandHint { color: var(--muted); font-size: 0.8rem; }
+  & [cmdk-group-heading] { padding: 8px 10px 0; }
+  @media (max-width: 520px) {
+    & .commandTrigger { font-size: 0; }
+    & .commandTrigger svg { width: 1rem; height: 1rem; }
+  }
+}
+
+.hcDesk .moduleLoading {
+  min-height: 10rem;
 }

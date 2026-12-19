@@ -1,3 +1,9 @@
+import type { InquiryFields } from "./forms/schemas.ts";
+import type {
+  InquiriesControllerCreateBody,
+  InquiriesControllerUpdateBody,
+} from "./generated/admin.ts";
+
 export const sources = [
   "WEBSITE",
   "WHATSAPP",
@@ -29,6 +35,8 @@ export type Inquiry = {
   preferredStartDate: string | null;
   preferredEndDate: string | null;
   nextFollowUpAt: string | null;
+  quotedAmount?: string | null;
+  quotedCurrency?: string | null;
   groupSize: number | null;
   notes: string | null;
   message: string | null;
@@ -78,7 +86,8 @@ export type Panel =
   | { kind: "Departure"; id: string }
   | { kind: "Booking"; item: Booking }
   | { kind: "Staff"; item: Member }
-  | { kind: "Menu" };
+  | { kind: "Menu" }
+  | { kind: "Commands" };
 export const pages = [
   "Overview",
   "Inquiries",
@@ -114,43 +123,31 @@ export function localInput(iso?: string | null) {
 export function followUp(value: string) {
   return value ? new Date(value + ":00+05:45").toISOString() : null;
 }
-export function changes(fields: FormData, item?: Inquiry) {
-  const read = (name: string) => String(fields.get(name) ?? "").trim();
-  const due = read("nextFollowUpAt");
+export function changes(fields: InquiryFields): InquiriesControllerCreateBody;
+export function changes(
+  fields: InquiryFields,
+  item: Inquiry,
+): InquiriesControllerUpdateBody;
+export function changes(fields: InquiryFields, item?: Inquiry) {
+  const due = fields.nextFollowUpAt;
   const values = {
-    preferredStartDate: read("preferredStartDate") || null,
-    preferredEndDate: read("preferredEndDate") || null,
-    fullName: read("fullName"),
-    phone: read("phone") || null,
-    email: read("email") || null,
-    notes: read("notes") || null,
-    packageId: fields.has("packageId")
-      ? read("packageId") || null
-      : (item?.packageId ?? null),
-    groupSize: read("groupSize") ? Number(read("groupSize")) : null,
+    preferredStartDate: fields.preferredStartDate || null,
+    preferredEndDate: fields.preferredEndDate || null,
+    fullName: fields.fullName,
+    phone: fields.phone || null,
+    email: fields.email || null,
+    notes: fields.notes || null,
+    packageId: fields.packageId || null,
+    groupSize: fields.groupSize ? Number(fields.groupSize) : null,
     nextFollowUpAt:
       item && due === localInput(item.nextFollowUpAt)
         ? item.nextFollowUpAt
         : followUp(due),
   };
-  if (
-    values.preferredStartDate &&
-    values.preferredEndDate &&
-    values.preferredEndDate < values.preferredStartDate
-  )
-    throw Error("The preferred end date must be on or after the start date.");
-  if (!values.fullName || !(values.phone || values.email))
-    throw Error("Enter a name and at least one contact method.");
-  if (
-    values.phone &&
-    (!/^\+?[0-9().\s-]+$/.test(values.phone) ||
-      !/^\d{7,15}$/.test(values.phone.replace(/\D/g, "")))
-  )
-    throw Error("Enter a phone number with 7 to 15 digits.");
-  if (!item) return { ...values, source: read("source") };
-  return Object.fromEntries(
-    Object.entries(values).filter(
-      ([k, v]) => v !== item[k as keyof typeof values],
-    ),
-  );
+  if (!item) return { ...values, source: fields.source };
+  const patch: InquiriesControllerUpdateBody = { ...values };
+  for (const key of Object.keys(values) as (keyof typeof values)[]) {
+    if (values[key] === item[key]) delete patch[key];
+  }
+  return patch;
 }

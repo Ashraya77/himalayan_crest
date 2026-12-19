@@ -29,5 +29,8 @@ export const keys = {
   linked: (id: string) => ["Departures", "bookings", id] as const,
   packages: (offset: number) =>
     ["Packages", "list", { offset, limit: 50 }] as const,
+  sales: ["Overview", "sales"] as const,
+  calendar: (from: string, to: string, offset: number) =>
+    ["Departures", "calendar", { from, to, offset }] as const,
   operations: ["Overview", "operations", { limit: 1 }] as const,
 };

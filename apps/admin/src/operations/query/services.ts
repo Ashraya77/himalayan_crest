@@ -1,4 +1,38 @@
-import { request, RequestError } from "../api.ts";
+import {
+  bookingsControllerConfirm,
+  bookingsControllerGet,
+  bookingsControllerList,
+  bookingsControllerListTravelers,
+  bookingsControllerAddTraveler,
+  bookingsControllerUpdateTraveler,
+  bookingsControllerRemoveTraveler,
+  BookingsControllerListStatus,
+  customersControllerGet,
+  financeControllerBookingSummary,
+  inquiriesControllerCreate,
+  inquiriesControllerConvert,
+  inquiriesControllerGet,
+  inquiriesControllerList,
+  inquiriesControllerUpdate,
+  InquiriesControllerListQueue,
+  InquiriesControllerListStatus,
+  packagesControllerList,
+  reportsControllerOperations,
+  reportsControllerSales,
+  staffControllerAddAvailability,
+  staffControllerList,
+  staffControllerListAvailability,
+  staffControllerRemoveAvailability,
+  tripsControllerGet,
+  tripsControllerList,
+  tripsControllerListBookings,
+  TripsControllerListPeriod,
+  TripsControllerListStatus,
+  type InquiriesControllerCreateBody,
+  type InquiriesControllerConvertBody,
+  type InquiriesControllerUpdateBody,
+  type StaffControllerAddAvailabilityBody,
+} from "../generated/admin.ts";
 import type {
   Booking,
   Departure,
@@ -9,13 +43,6 @@ import type {
 } from "../model.ts";
 import type { ListParams, Section } from "./keys.ts";
 
-export type User = {
-  id: string;
-  role: string;
-  name?: string;
-  email: string;
-  mustChangePassword?: boolean;
-};
 export type DirectoryData = {
   Inquiries: { inquiries: Inquiry[] };
   Bookings: { bookings: Booking[] };
@@ -45,107 +72,155 @@ type TripDetail = {
   totalBookedTravelers: number;
   assignedStaffCount: number;
 };
-const routes = {
-  Inquiries: "admin/inquiries",
-  Bookings: "admin/bookings",
-  Departures: "admin/trips",
-  Team: "staff",
+type SalesReport = {
+  period: { from: string; to: string };
+  trends: { day: string; inquiries: number; bookings: number }[];
+  bookingVolume: number;
+  inquiryVolume: number;
+  inquiryConversionPercent: string | null;
 };
-export function listPath(
-  page: Section,
-  { limit, offset, filter, search }: ListParams,
-) {
-  const params = new URLSearchParams({
-    limit: String(limit),
-    offset: String(offset),
-  });
-  if (filter === "upcoming") params.set("period", filter);
-  else if (["open", "overdue", "scheduled"].includes(filter))
-    params.set("queue", filter);
-  else if (filter) {
-    if (page === "Team") params.set("isActive", String(filter === "ACTIVE"));
-    else params.set("status", filter);
-  }
-  if (search) params.set("search", search);
-  return routes[page] + "?" + params;
+
+type InquiryWrite =
+  | { id?: undefined; body: InquiriesControllerCreateBody }
+  | { id: string; body: InquiriesControllerUpdateBody };
+
+// The Nest document omits response schemas. These are the existing admin
+// projections of the controller payloads. Generated functions return unknown.
+const payload = <T>(response: Promise<unknown>) => response as Promise<T>;
+
+function option<T extends string>(values: Record<string, T>, value: string) {
+  return Object.values(values).find((candidate) => candidate === value);
 }
-const get = <T>(path: string, signal: AbortSignal) =>
-  request<T>(path, "GET", undefined, signal);
-export const api = {
-  async session(signal: AbortSignal) {
-    try {
-      const result = await get<{ user: User } | null>(
-        "auth/get-session",
-        signal,
-      );
-      if (!result?.user) return null;
-      // Never retain Better Auth's session token or the full user object.
-      const { id, role, name, email, mustChangePassword } = result.user;
-      return { id, role, name, email, mustChangePassword };
-    } catch (error) {
-      if (error instanceof RequestError && error.status === 401) return null;
-      throw error;
-    }
-  },
-  list: <S extends Section>(page: S, params: ListParams, signal: AbortSignal) =>
-    get<List<DirectoryData[S]>>(listPath(page, params), signal),
-  inquiry: (id: string, s: AbortSignal) =>
-    get<{ inquiry: Inquiry }>("admin/inquiries/" + id, s),
-  packages: (offset: number, s: AbortSignal) =>
-    get<List<{ packages: { id: string; title: string }[] }>>(
-      "admin/packages?limit=50&offset=" + offset,
-      s,
+
+const list: {
+  [S in Section]: (
+    params: ListParams,
+    signal: AbortSignal,
+  ) => Promise<List<DirectoryData[S]>>;
+} = {
+  Inquiries: ({ filter, search, ...page }, signal) =>
+    payload(
+      inquiriesControllerList(
+        {
+          ...page,
+          search: search || undefined,
+          queue: option(InquiriesControllerListQueue, filter),
+          status: option(InquiriesControllerListStatus, filter),
+        },
+        { signal },
+      ),
     ),
-  operations: (s: AbortSignal) =>
-    get<Operations>("admin/reports/operations?limit=1", s),
-  trip: (id: string, s: AbortSignal) => get<TripDetail>("admin/trips/" + id, s),
-  linked: (id: string, s: AbortSignal) =>
-    get<{ bookings: Booking[] }>("admin/trips/" + id + "/bookings", s),
-  booking: (id: string, s: AbortSignal) =>
-    get<{ booking: Booking }>("admin/bookings/" + id, s),
-  travelers: (id: string, s: AbortSignal) =>
-    get<{ travelers: Traveler[] }>("admin/bookings/" + id + "/travelers", s),
-  customer: (id: string, s: AbortSignal) =>
-    get<{ customer: Customer }>("admin/customers/" + id, s),
-  finance: (id: string, s: AbortSignal) =>
-    get<Balance>("admin/finance/bookings/" + id + "/summary", s),
-  availability: (id: string, s: AbortSignal) =>
-    get<{ availability: Period[] }>("staff/" + id + "/availability", s),
-  saveInquiry: ({
+  Bookings: ({ filter, search, ...page }, signal) =>
+    payload(
+      bookingsControllerList(
+        {
+          ...page,
+          search: search || undefined,
+          status: option(BookingsControllerListStatus, filter),
+        },
+        { signal },
+      ),
+    ),
+  Departures: ({ filter, search, ...page }, signal) =>
+    payload(
+      tripsControllerList(
+        {
+          ...page,
+          search: search || undefined,
+          period: option(TripsControllerListPeriod, filter),
+          status: option(TripsControllerListStatus, filter),
+        },
+        { signal },
+      ),
+    ),
+  Team: ({ filter, search, ...page }, signal) =>
+    payload(
+      staffControllerList(
+        {
+          ...page,
+          search: search || undefined,
+          isActive: filter ? filter === "ACTIVE" : undefined,
+        },
+        { signal },
+      ),
+    ),
+};
+
+export const api = {
+  list: <S extends Section>(page: S, params: ListParams, signal: AbortSignal) =>
+    list[page](params, signal),
+  inquiry: (id: string, signal: AbortSignal) =>
+    payload<{ inquiry: Inquiry }>(inquiriesControllerGet(id, { signal })),
+  packages: (offset: number, signal: AbortSignal) =>
+    payload<List<{ packages: { id: string; title: string }[] }>>(
+      packagesControllerList({ limit: 50, offset }, { signal }),
+    ),
+  operations: (signal: AbortSignal) =>
+    payload<Operations>(reportsControllerOperations({ limit: 1 }, { signal })),
+  sales: (signal: AbortSignal) =>
+    payload<SalesReport>(reportsControllerSales(undefined, { signal })),
+  calendar: (from: string, to: string, offset: number, signal: AbortSignal) =>
+    payload<List<{ trips: Departure[] }>>(
+      tripsControllerList({ from, to, offset, limit: 50 }, { signal }),
+    ),
+  trip: (id: string, signal: AbortSignal) =>
+    payload<TripDetail>(tripsControllerGet(id, { signal })),
+  linked: (id: string, signal: AbortSignal) =>
+    payload<{ bookings: Booking[] }>(
+      tripsControllerListBookings(id, { signal }),
+    ),
+  booking: (id: string, signal: AbortSignal) =>
+    payload<{ booking: Booking }>(bookingsControllerGet(id, { signal })),
+  travelers: (id: string, signal: AbortSignal) =>
+    payload<{ travelers: Traveler[] }>(
+      bookingsControllerListTravelers(id, { signal }),
+    ),
+  customer: (id: string, signal: AbortSignal) =>
+    payload<{ customer: Customer }>(customersControllerGet(id, { signal })),
+  finance: (id: string, signal: AbortSignal) =>
+    payload<Balance>(financeControllerBookingSummary(id, { signal })),
+  availability: (id: string, signal: AbortSignal) =>
+    payload<{ availability: Period[] }>(
+      staffControllerListAvailability(id, { signal }),
+    ),
+  saveInquiry: (input: InquiryWrite) =>
+    payload<{ inquiry: Inquiry }>(
+      input.id === undefined
+        ? inquiriesControllerCreate(input.body)
+        : inquiriesControllerUpdate(input.id, input.body),
+    ),
+  convertInquiry: ({
     id,
     body,
   }: {
-    id?: string;
-    body: Partial<Inquiry> & { expectedUpdatedAt?: string };
-  }) =>
-    request<{ inquiry: Inquiry }>(
-      id ? "admin/inquiries/" + id : "admin/inquiries",
-      id ? "PATCH" : "POST",
-      body,
-    ),
+    id: string;
+    body: InquiriesControllerConvertBody;
+  }) => payload<{ booking: Booking }>(inquiriesControllerConvert(id, body)),
   confirm: (booking: Booking) =>
-    request<{ booking: Booking }>(
-      "admin/bookings/" + booking.id + "/confirm",
-      "POST",
-      { expectedUpdatedAt: booking.updatedAt },
+    payload<{ booking: Booking }>(
+      bookingsControllerConfirm(booking.id, {
+        expectedUpdatedAt: booking.updatedAt,
+      }),
     ),
-  traveler: (
+  traveler: async (
     bookingId: string,
     input: { id?: string; fullName: string } | { id: string; remove: true },
   ) => {
-    const base = "admin/bookings/" + bookingId + "/travelers";
-    if ("remove" in input)
-      return request<void>(base + "/" + input.id, "DELETE");
-    return request<{ traveler: Traveler }>(
-      input.id ? base + "/" + input.id : base,
-      input.id ? "PATCH" : "POST",
-      { fullName: input.fullName },
-    );
+    if ("remove" in input) {
+      await bookingsControllerRemoveTraveler(bookingId, input.id);
+      return;
+    }
+    const body = { fullName: input.fullName };
+    if (input.id)
+      await bookingsControllerUpdateTraveler(bookingId, input.id, body);
+    else await bookingsControllerAddTraveler(bookingId, body);
   },
-  period: (staffId: string, input: Omit<Period, "id"> | { remove: string }) => {
-    const base = "staff/" + staffId + "/availability";
-    return "remove" in input
-      ? request<void>(base + "/" + input.remove, "DELETE")
-      : request<{ period: Period }>(base, "POST", input);
+  period: async (
+    staffId: string,
+    input: StaffControllerAddAvailabilityBody | { remove: string },
+  ) => {
+    if ("remove" in input)
+      await staffControllerRemoveAvailability(staffId, input.remove);
+    else await staffControllerAddAvailability(staffId, input);
   },
 };

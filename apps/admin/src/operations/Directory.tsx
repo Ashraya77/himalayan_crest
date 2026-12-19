@@ -1,103 +1,122 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+  type ColumnDef,
+} from "@tanstack/react-table";
 import { useDirectory } from "./query/hooks";
 import type { Section } from "./query/keys";
-import { date, label, transitions, type Booking } from "./model";
-import { Badge, Avatar, Icon, State } from "./ui";
-import { Leads, type Open } from "./Overview";
-const filters = {
-  Inquiries: ["open", "overdue", "scheduled", ...Object.keys(transitions)],
-  Bookings: ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"],
-  Departures: [
-    "upcoming",
-    "PLANNED",
-    "CONFIRMED",
-    "IN_PROGRESS",
-    "COMPLETED",
-    "CANCELLED",
-  ],
-  Team: ["ACTIVE", "INACTIVE"],
-};
-export function BookingRow({ item, open }: { item: Booking; open: Open }) {
-  return (
-    <button className="entry" onClick={() => open({ kind: "Booking", item })}>
-      <span className="grow">
-        <b>{item.packageTitleSnapshot}</b>
-        <small>
-          {item.bookingReference} · {item.groupSize} travelers ·{" "}
-          {date(item.startDate, true)}
-        </small>
-      </span>
-      <Badge status={item.status} />
-      <Icon name="next" />
-    </button>
-  );
-}
+import { label } from "./model";
+import { directoryRows, type DirectoryRow } from "./directoryRows";
+import { Badge, State } from "./ui";
+import type { Open } from "./Overview";
+import { directoryFilters, pageSizes, useNavigation } from "./navigation";
+
 export default function Directory({
   page,
-  initial,
   open,
 }: {
   page: Section;
-  initial: string;
   open: Open;
 }) {
-  const [filter, choose] = useState(() =>
-    filters[page].includes(initial) ? initial : "",
-  );
-  const limit = 15;
-  const [offset, setOffset] = useState(() => {
-    const value = Number(new URLSearchParams(location.search).get("offset"));
-    return Number.isInteger(value) &&
-      value > 0 &&
-      value <= 1_000_000 &&
-      value % limit === 0
-      ? value
-      : 0;
-  });
+  const [url, navigate] = useNavigation();
+  const filters = directoryFilters[page];
+  const filter = filters.includes(url.filter) ? url.filter : "";
+  const limit = url.size;
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
+  const [searchOffset, setSearchOffset] = useState(0);
+  const offset = search ? searchOffset : url.offset - (url.offset % limit);
+  function paginate(next: number, history: "push" | "replace" = "push") {
+    if (search) setSearchOffset(next);
+    else void navigate({ offset: next }, { history });
+  }
+  function applySearch(value: string) {
+    setSearch(value.trim());
+    setSearchOffset(0);
+    if (url.offset) void navigate({ offset: 0 }, { history: "replace" });
+  }
   useEffect(() => {
-    if (draft.trim() === search) return;
+    const term = draft.trim();
+    if (term === search) return;
     const timer = setTimeout(() => {
-      setSearch(draft.trim());
-      setOffset(0);
+      setSearch(term);
+      setSearchOffset(0);
+      if (url.offset) void navigate({ offset: 0 }, { history: "replace" });
     }, 350);
     return () => clearTimeout(timer);
-  }, [draft, search]);
-  useEffect(() => {
-    const url = new URL(location.href);
-    if (filter) url.searchParams.set("filter", filter);
-    else url.searchParams.delete("filter");
-    // Customer names and contact searches stay out of URLs and browser history.
-    if (offset && !search) url.searchParams.set("offset", String(offset));
-    else url.searchParams.delete("offset");
-    history.replaceState(history.state, "", url);
-  }, [filter, offset, search]);
+  }, [draft, search, url.offset, navigate]);
+
   const { result, prefetchNext } = useDirectory(page, {
     filter,
     search,
     offset,
     limit,
   });
-  const rows = result.data;
-  const total = rows?.total ?? 0;
-  // A status change can remove the final record from a filtered page.
-  if (rows && !result.isPlaceholderData && offset && offset >= total)
-    setOffset(Math.max(0, Math.floor((total - 1) / limit) * limit));
+  const total = result.data?.total ?? 0;
+  const rows = useMemo(() => directoryRows(result.data), [result.data]);
+  const columns = useMemo<ColumnDef<DirectoryRow>[]>(() => {
+    const definitions: ColumnDef<DirectoryRow>[] = [
+      {
+        accessorKey: "name",
+        header:
+          page === "Inquiries" ? "Customer" : page === "Team" ? "Name" : "Trek",
+        enableHiding: false,
+        cell: ({ row }) => (
+          <button className="link" onClick={() => open(row.original.panel)}>
+            {row.original.name}
+          </button>
+        ),
+      },
+      {
+        accessorKey: "context",
+        header: page === "Inquiries" ? "Contact and source" : "Details",
+      },
+    ];
+    if (page !== "Team")
+      definitions.push({
+        accessorKey: "schedule",
+        header: page === "Inquiries" ? "Follow-up" : "Dates",
+      });
+    definitions.push({
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ row }) => <Badge status={row.original.status} />,
+    });
+    return definitions;
+  }, [page, open]);
+  // TanStack Table uses stable callbacks around its internal mutable table instance.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const table = useReactTable({
+    columns,
+    data: rows,
+    getRowId: (row) => row.id,
+    getCoreRowModel: getCoreRowModel(),
+    manualPagination: true,
+    rowCount: total,
+    state: { pagination: { pageIndex: offset / limit, pageSize: limit } },
+    onPaginationChange: (next) => {
+      const current = { pageIndex: offset / limit, pageSize: limit };
+      const value = typeof next === "function" ? next(current) : next;
+      paginate(value.pageIndex * value.pageSize);
+    },
+  });
+  const lastOffset = Math.max(0, Math.floor((total - 1) / limit) * limit);
+  const pageIsEmpty =
+    !!result.data && !result.isPlaceholderData && offset > lastOffset;
   return (
     <section className="card directory" aria-busy={result.isFetching}>
       <form
         className="lookup"
         onSubmit={(e) => {
           e.preventDefault();
-          setSearch(String(new FormData(e.currentTarget).get("search")).trim());
-          setOffset(0);
+          applySearch(draft);
         }}
       >
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          name="search"
           type="search"
           maxLength={200}
           aria-label={"Search " + page}
@@ -110,13 +129,12 @@ export default function Directory({
           }
         />
         <button className="primary">Search</button>
-        {search && (
+        {draft && (
           <button
-            type="reset"
+            type="button"
             onClick={() => {
               setDraft("");
-              setSearch("");
-              setOffset(0);
+              applySearch("");
             }}
           >
             Clear
@@ -124,13 +142,13 @@ export default function Directory({
         )}
       </form>
       <div className="tabs">
-        {["", ...filters[page]].map((f) => (
+        {["", ...filters].map((f) => (
           <button
             key={f}
             aria-pressed={f === filter}
             onClick={() => {
-              choose(f);
-              setOffset(0);
+              setSearchOffset(0);
+              void navigate({ filter: f, offset: 0 });
             }}
           >
             {f === "upcoming"
@@ -141,80 +159,113 @@ export default function Directory({
           </button>
         ))}
       </div>
+      <div className="directoryTools">
+        <label>
+          Rows per page{" "}
+          <select
+            value={limit}
+            onChange={(e) => {
+              setSearchOffset(0);
+              void navigate({ size: Number(e.target.value), offset: 0 });
+            }}
+          >
+            {pageSizes.map((size) => (
+              <option key={size}>{size}</option>
+            ))}
+          </select>
+        </label>
+        <details>
+          <summary>Columns</summary>
+          {table
+            .getAllLeafColumns()
+            .filter((column) => column.getCanHide())
+            .map((column) => (
+              <label key={column.id}>
+                <input
+                  type="checkbox"
+                  checked={column.getIsVisible()}
+                  onChange={column.getToggleVisibilityHandler()}
+                />
+                {String(column.columnDef.header)}
+              </label>
+            ))}
+        </details>
+      </div>
       {search && <div className="searchNote">Results for “{search}”</div>}
-      {!rows ? (
+      {!result.data ? (
         <State {...result} />
       ) : (
         <>
-          {"inquiries" in rows && <Leads items={rows.inquiries} open={open} />}
-          {!("inquiries" in rows) && !total && (
+          {pageIsEmpty ? (
+            <div className="empty">
+              This page is empty.{" "}
+              <button
+                className="link"
+                onClick={() => paginate(lastOffset, "replace")}
+              >
+                Go to last page
+              </button>
+            </div>
+          ) : !rows.length ? (
             <div className="empty">No matching records.</div>
+          ) : (
+            <div
+              className="tableScroll"
+              role="region"
+              aria-label={page + " table"}
+              tabIndex={0}
+            >
+              <table>
+                <thead>
+                  {table.getHeaderGroups().map((group) => (
+                    <tr key={group.id}>
+                      {group.headers.map((header) => (
+                        <th key={header.id} scope="col">
+                          {flexRender(
+                            header.column.columnDef.header,
+                            header.getContext(),
+                          )}
+                        </th>
+                      ))}
+                    </tr>
+                  ))}
+                </thead>
+                <tbody>
+                  {table.getRowModel().rows.map((row) => (
+                    <tr key={row.id}>
+                      {row.getVisibleCells().map((cell) => (
+                        <td key={cell.id}>
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext(),
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-          {"bookings" in rows &&
-            rows.bookings.map((item) => (
-              <BookingRow key={item.id} item={item} open={open} />
-            ))}
-          {"trips" in rows &&
-            rows.trips.map((t) => (
-              <button
-                key={t.id}
-                className="entry"
-                onClick={() => open({ kind: "Departure", id: t.id })}
-              >
-                <span className="avatar">
-                  <Icon name="mountain" />
-                </span>
-                <span className="grow">
-                  <b>{t.title}</b>
-                  <small>
-                    {t.reference} · {date(t.startDate, true)} –{" "}
-                    {date(t.endDate, true)}
-                  </small>
-                </span>
-                <Badge status={t.status} />
-                <Icon name="next" />
-              </button>
-            ))}
-          {"staff" in rows &&
-            rows.staff.map((item) => (
-              <button
-                key={item.id}
-                className="entry"
-                onClick={() => open({ kind: "Staff", item })}
-              >
-                <Avatar name={item.fullName} />
-                <span className="grow">
-                  <b>{item.fullName}</b>
-                  <small>
-                    {label(item.type)} · {item.phone}
-                  </small>
-                </span>
-                <Badge status={item.isActive ? "ACTIVE" : "INACTIVE"} />
-                <Icon name="next" />
-              </button>
-            ))}
           <div className="pager">
             <button
-              disabled={!offset || result.isPlaceholderData}
-              onClick={() => setOffset(offset - limit)}
+              disabled={!table.getCanPreviousPage() || result.isPlaceholderData}
+              onClick={() => table.previousPage()}
             >
               Previous
             </button>
-            <small>
-              {result.isPlaceholderData ? (
-                "Loading…"
-              ) : (
-                <>
-                  {total ? Math.min(offset + 1, total) : 0}–
-                  {Math.min(offset + limit, total)} of {total}
-                </>
-              )}
+            <small aria-live="polite">
+              {result.isPlaceholderData
+                ? "Loading…"
+                : pageIsEmpty
+                  ? "Page unavailable"
+                  : `${total ? offset + 1 : 0}–${Math.min(offset + limit, total)} of ${total}`}
             </small>
             <button
               onPointerEnter={prefetchNext}
               onFocus={prefetchNext}
-              disabled={offset + limit >= total || result.isPlaceholderData}
-              onClick={() => setOffset(offset + limit)}
+              disabled={!table.getCanNextPage() || result.isPlaceholderData}
+              onClick={() => table.nextPage()}
             >
               Next
             </button>

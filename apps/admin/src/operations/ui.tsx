@@ -16,6 +16,7 @@ const glyphs = {
   clock: "M12 3a9 9 0 1 0 .01 0ZM12 7v5l3 2",
   arrow: "M4 12h16m-6-6 6 6-6 6",
   refresh: "M20 10a8.5 8.5 0 1 0-1 7M20 4v6h-6",
+  search: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 6 6",
   flag: "M5 21V4q3-2 7 0t8 0v10q-4 2-8 0t-7 0",
 };
 export function Icon({ name }: { name: keyof typeof glyphs }) {

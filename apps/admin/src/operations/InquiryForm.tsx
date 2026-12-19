@@ -1,4 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { InquiriesControllerUpdateBodyStatus } from "./generated/admin";
+import { useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { useController } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { inquirySchema, type InquiryFields } from "./forms/schemas";
+import { Field, applyFieldErrors } from "./forms/Field";
 import { failure, RequestError } from "./api";
 import { useQuery } from "@tanstack/react-query";
 import { queries } from "./query/options";
@@ -13,6 +19,8 @@ import {
   label,
 } from "./model";
 import { State, Badge } from "./ui";
+import PackagePicker from "./forms/PackagePicker";
+import ConvertInquiry from "./forms/ConvertInquiry";
 
 type Props = {
   id?: string;
@@ -35,64 +43,6 @@ function Existing(props: Props & { id: string }) {
     <State {...row} />
   );
 }
-function Packages({ current }: { current?: string | null }) {
-  const [page, setPage] = useState(0);
-  const [selection, setSelection] = useState(current ?? "");
-  const [selectedName, setName] = useState("Current package");
-  const list = useQuery(queries.packages(page * 50));
-  if (!list.data)
-    return (
-      <>
-        <input type="hidden" name="packageId" value={selection} />
-        <State {...list} />
-      </>
-    );
-  return (
-    <div>
-      <label>
-        Trek
-        <select
-          name="packageId"
-          value={selection}
-          onChange={(e) => {
-            setSelection(e.target.value);
-            setName(e.target.selectedOptions[0].text);
-          }}
-        >
-          <option value="">Undecided</option>
-          {selection && !list.data.packages.some((p) => p.id === selection) && (
-            <option value={selection}>{selectedName}</option>
-          )}
-          {list.data.packages.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      {list.data.total > 50 && (
-        <div className="pager">
-          <button
-            type="button"
-            disabled={list.isPlaceholderData || page === 0}
-            onClick={() => setPage(page - 1)}
-          >
-            Previous packages
-          </button>
-          <button
-            type="button"
-            disabled={
-              list.isPlaceholderData || (page + 1) * 50 >= list.data.total
-            }
-            onClick={() => setPage(page + 1)}
-          >
-            More packages
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
 function Editor({
   item: initial,
   done,
@@ -102,47 +52,122 @@ function Editor({
 }: Props & { item?: Inquiry }) {
   // The revision must match the uncontrolled inputs, even if the detail refetches.
   const [item] = useState(initial);
+  const [converting, setConverting] = useState(false);
   const save = useSaveInquiry();
   const [warning, setWarning] = useState("");
 
-  const [status, setStatus] = useState(item?.status);
+  const {
+    register,
+    control,
+    handleSubmit,
+    setError,
+    formState: { errors },
+  } = useForm<InquiryFields>({
+    resolver: zodResolver(inquirySchema),
+    defaultValues: {
+      fullName: item?.fullName ?? "",
+      email: item?.email ?? "",
+      phone: item?.phone ?? "",
+      packageId: item?.packageId ?? "",
+      status: item?.status ?? "",
+      source: sources.find((source) => source === item?.source) ?? sources[0],
+      preferredStartDate: item?.preferredStartDate ?? "",
+      preferredEndDate: item?.preferredEndDate ?? "",
+      groupSize: item?.groupSize?.toString() ?? "",
+      notes: item?.notes ?? "",
+      nextFollowUpAt: localInput(item?.nextFollowUpAt),
+    },
+  });
+  const { field: packageField } = useController({ name: "packageId", control });
+  const status = useWatch({ name: "status", control });
   const closing = status === "CLOSED" || status === "LOST";
   const readOnly = item?.status === "CONVERTED";
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  const submit = handleSubmit((fields) => {
     if (busy || save.isPending || readOnly) return;
-    const fields = new FormData(e.currentTarget);
-
-    let body: Partial<Inquiry>;
-    try {
-      body = changes(fields, item);
-      if (item && item.status !== status) body = { ...body, status };
-    } catch (err) {
-      setWarning(err instanceof Error ? err.message : "Check your values.");
-      return;
-    }
-    if (!Object.keys(body).length) {
-      setWarning("No details changed.");
-      setDirty(false);
-      return;
+    let input: Parameters<typeof save.mutate>[0];
+    if (item) {
+      const body = changes(
+        closing ? { ...fields, nextFollowUpAt: "" } : fields,
+        item,
+      );
+      if (item.status !== fields.status) {
+        body.status = Object.values(InquiriesControllerUpdateBodyStatus).find(
+          (value) => value === fields.status,
+        );
+        if (!body.status) {
+          setError("status", {
+            type: "validate",
+            message: "Choose a valid inquiry status.",
+          });
+          return;
+        }
+      }
+      if (!Object.keys(body).length) {
+        setWarning("No details changed.");
+        setDirty(false);
+        return;
+      }
+      input = {
+        id: item.id,
+        body: { ...body, expectedUpdatedAt: item.updatedAt },
+      };
+    } else {
+      input = { body: changes(fields) };
     }
     setWarning("");
-    save.mutate(
-      {
-        id: item?.id,
-        body: item ? { ...body, expectedUpdatedAt: item.updatedAt } : body,
+    save.mutate(input, {
+      onSuccess: () => done(item ? "Inquiry updated" : "Inquiry created"),
+      onError: (error) => {
+        if (
+          applyFieldErrors(
+            error,
+            Object.keys(fields) as (keyof InquiryFields)[],
+            setError,
+          )
+        )
+          return;
+        setWarning(
+          error instanceof RequestError && error.status === 409
+            ? "Could not save this version. Copy your changes, then reopen the inquiry to review the latest details."
+            : failure(error),
+        );
       },
-      {
-        onSuccess: () => done(item ? "Inquiry updated" : "Inquiry created"),
-        onError: (error) =>
-          setWarning(
-            error instanceof RequestError && error.status === 409
-              ? "Could not save this version. Copy your changes, then reopen the inquiry to review the latest details."
-              : failure(error),
-          ),
-      },
+    });
+  });
+  function input(
+    name: keyof InquiryFields,
+    label: string,
+    type = "text",
+    maxLength?: number,
+  ) {
+    return (
+      <Field label={label} error={errors[name]?.message}>
+        {(a11y) => (
+          <input
+            type={type}
+            maxLength={maxLength}
+            {...register(name)}
+            {...a11y}
+          />
+        )}
+      </Field>
     );
   }
+  if (converting && item)
+    return (
+      <ConvertInquiry
+        item={item}
+        busy={busy}
+        done={done}
+        setDirty={setDirty}
+        cancel={() => {
+          if (dirty && !window.confirm("Discard unsaved booking details?"))
+            return;
+          setDirty(false);
+          setConverting(false);
+        }}
+      />
+    );
   return (
     <>
       {item && (
@@ -152,133 +177,95 @@ function Editor({
         </div>
       )}
       {item?.message && <p className="notice">{item.message}</p>}
-      <form onChange={() => setDirty(true)} onSubmit={submit}>
+      <form
+        noValidate
+        onChange={() => {
+          setDirty(true);
+          setWarning("");
+        }}
+        onSubmit={submit}
+      >
         {item && !readOnly && (
-          <label>
-            Inquiry status
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              disabled={busy}
-            >
-              {[item.status, ...(transitions[item.status] ?? [])].map((s) => (
-                <option key={s} value={s}>
-                  {label(s)}
-                </option>
-              ))}
-            </select>
+          <>
+            <Field label="Inquiry status" error={errors.status?.message}>
+              {(a11y) => (
+                <select {...register("status")} {...a11y} disabled={busy}>
+                  {[item.status, ...(transitions[item.status] ?? [])].map(
+                    (s) => (
+                      <option key={s} value={s}>
+                        {label(s)}
+                      </option>
+                    ),
+                  )}
+                </select>
+              )}
+            </Field>
             {closing && (
-              <span>
+              <small>
                 Closed and lost inquiries have no scheduled follow-up.
-              </span>
+              </small>
             )}
-          </label>
+          </>
         )}
         <fieldset disabled={busy || readOnly}>
           <legend>Contact details</legend>
-          <label>
-            Customer name
-            <input
-              name="fullName"
-              required
-              maxLength={200}
-              defaultValue={item?.fullName}
-            />
-          </label>
+          {input("fullName", "Customer name", "text", 200)}
           <div className="pair">
-            <label>
-              Email
-              <input
-                type="email"
-                maxLength={254}
-                name="email"
-                defaultValue={item?.email ?? ""}
-              />
-            </label>
-            <label>
-              Phone
-              <input
-                type="tel"
-                name="phone"
-                maxLength={32}
-                defaultValue={item?.phone ?? ""}
-              />
-            </label>
+            {input("email", "Email", "email", 254)}
+            {input("phone", "Phone", "tel", 32)}
           </div>
           <small>Include an email or phone number.</small>
         </fieldset>
         <fieldset disabled={busy || readOnly}>
           <legend>Trip preferences</legend>
-          <Packages current={item?.packageId} />
+          <PackagePicker
+            field={packageField}
+            error={errors.packageId?.message}
+          />
           <div className="pair">
-            <label>
-              Preferred start
-              <input
-                name="preferredStartDate"
-                type="date"
-                min="1000-01-01"
-                max="9999-12-31"
-                defaultValue={item?.preferredStartDate ?? ""}
-              />
-            </label>
-            <label>
-              Preferred end
-              <input
-                name="preferredEndDate"
-                type="date"
-                min="1000-01-01"
-                max="9999-12-31"
-                defaultValue={item?.preferredEndDate ?? ""}
-              />
-            </label>
+            {input("preferredStartDate", "Preferred start", "date")}
+            {input("preferredEndDate", "Preferred end", "date")}
           </div>
           <div className="pair">
-            <label>
-              Travelers
-              <input
-                type="number"
-                name="groupSize"
-                min="1"
-                max="2147483647"
-                defaultValue={item?.groupSize ?? ""}
-              />
-            </label>
-            <label>
-              Source
-              <select
-                disabled={!!item}
-                name="source"
-                defaultValue={item?.source}
-              >
-                {sources.map((s) => (
-                  <option value={s} key={s}>
-                    {label(s)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {input("groupSize", "Travelers", "number")}
+            <Field label="Source" error={errors.source?.message}>
+              {(a11y) => (
+                <select {...register("source")} {...a11y} disabled={!!item}>
+                  {sources.map((s) => (
+                    <option value={s} key={s}>
+                      {label(s)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
           </div>
         </fieldset>
         <fieldset disabled={busy || readOnly}>
           <legend>Follow-up</legend>
-          <label>
-            Date and time (Nepal)
-            <input
-              type="datetime-local"
-              disabled={closing}
-              name="nextFollowUpAt"
-              defaultValue={localInput(item?.nextFollowUpAt)}
-            />
-          </label>
-          <label>
-            Internal notes
-            <textarea
-              rows={3}
-              maxLength={5000}
-              name="notes"
-              defaultValue={item?.notes ?? ""}
-            />
-          </label>
+          <Field
+            label="Date and time (Nepal)"
+            error={errors.nextFollowUpAt?.message}
+          >
+            {(a11y) => (
+              <input
+                type="datetime-local"
+                disabled={closing}
+                {...register("nextFollowUpAt")}
+                {...a11y}
+              />
+            )}
+          </Field>
+          <Field label="Internal notes" error={errors.notes?.message}>
+            {(a11y) => (
+              <textarea
+                rows={3}
+                maxLength={5000}
+                {...register("notes")}
+                {...a11y}
+              />
+            )}
+          </Field>
         </fieldset>
         <div className="saveBar">
           {warning && <p role="alert">{warning}</p>}
@@ -291,6 +278,15 @@ function Editor({
           )}
         </div>
       </form>
+      {item && ["NEW", "CONTACTED", "NEGOTIATING"].includes(item.status) && (
+        <button
+          className="link"
+          disabled={busy || dirty}
+          onClick={() => setConverting(true)}
+        >
+          Convert to booking
+        </button>
+      )}
     </>
   );
 }

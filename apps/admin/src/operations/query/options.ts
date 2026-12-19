@@ -2,17 +2,12 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api } from "./services.ts";
 import { keys, type ListParams, type Section } from "./keys.ts";
 
-export const sessionOptions = queryOptions({
-  queryKey: keys.session,
-  queryFn: ({ signal }) => api.session(signal),
-  staleTime: 10_000,
-  retry: false,
-  refetchOnWindowFocus: "always",
-  refetchOnReconnect: "always",
-  refetchInterval: (query) =>
-    query.state.data?.role === "admin" ? 300_000 : false,
-  gcTime: 0,
-});
+const listStaleTime: Record<Section, number> = {
+  Inquiries: 60_000,
+  Bookings: 30_000,
+  Departures: 60_000,
+  Team: 300_000,
+};
 
 export function listOptions<S extends Section>(
   page: S,
@@ -22,7 +17,7 @@ export function listOptions<S extends Section>(
   return queryOptions({
     queryKey: keys.list(page, input),
     queryFn: ({ signal }) => api.list(page, input, signal),
-    staleTime: page === "Team" ? 300_000 : 60_000,
+    staleTime: listStaleTime[page],
     placeholderData: (previous, query) => {
       const prior = query?.queryKey[2];
       return query?.queryKey[0] === page &&
@@ -36,6 +31,17 @@ export function listOptions<S extends Section>(
 }
 
 export const queries = {
+  sales: queryOptions({
+    queryKey: keys.sales,
+    queryFn: ({ signal }) => api.sales(signal),
+    staleTime: 300_000,
+  }),
+  calendar: (from: string, to: string, offset: number) =>
+    queryOptions({
+      queryKey: keys.calendar(from, to, offset),
+      queryFn: ({ signal }) => api.calendar(from, to, offset, signal),
+      enabled: !!from && !!to,
+    }),
   operations: queryOptions({
     queryKey: keys.operations,
     queryFn: ({ signal }) => api.operations(signal),

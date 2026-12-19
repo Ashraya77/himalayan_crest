@@ -21,11 +21,35 @@ export const inquiryMutation = (client: QueryClient) =>
         });
       }
     },
-    onSuccess: async ({ inquiry }) => {
+    onSuccess: async ({ inquiry }, input) => {
       const queryKey = keys.inquiry(inquiry.id);
       await client.cancelQueries({ queryKey });
+      // Logout removes the in-flight mutation from this workspace client.
+      if (!client.isMutating()) return;
       client.setQueryData(queryKey, { inquiry });
-      await client.invalidateQueries({ queryKey: keys.lists("Inquiries") });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: keys.lists("Inquiries") }),
+        ...(!input.id || input.body.status
+          ? [client.invalidateQueries({ queryKey: keys.sales })]
+          : []),
+      ]);
+    },
+  });
+
+export const convertInquiryMutation = (client: QueryClient) =>
+  mutationOptions({
+    mutationFn: api.convertInquiry,
+    onSuccess: async ({ booking }, { id }) => {
+      if (!client.isMutating()) return;
+      client.setQueryData(keys.booking(booking.id), { booking });
+      await Promise.all(
+        [
+          keys.inquiry(id),
+          keys.lists("Inquiries"),
+          keys.lists("Bookings"),
+          keys.sales,
+        ].map((queryKey) => client.invalidateQueries({ queryKey })),
+      );
     },
   });
 
@@ -42,6 +66,7 @@ export const bookingMutation = (client: QueryClient) =>
     onSuccess: async ({ booking }) => {
       const queryKey = keys.booking(booking.id);
       await client.cancelQueries({ queryKey });
+      if (!client.isMutating()) return;
       client.setQueryData(queryKey, { booking });
       const affected: Array<readonly unknown[]> = [
         keys.lists("Bookings"),
@@ -78,7 +103,7 @@ export function travelerMutation(client: QueryClient, id: string) {
       return before;
     },
     onError: (_error, _input, before) => {
-      if (before) client.setQueryData(queryKey, before);
+      if (before && client.isMutating()) client.setQueryData(queryKey, before);
     },
     onSuccess: async () => {
       await Promise.all(
@@ -107,6 +132,8 @@ function useWrite<T, V, C>(options: UseMutationOptions<T, Error, V, C>) {
   };
   return { ...mutation, mutate };
 }
+export const useConvertInquiry = () =>
+  useWrite(convertInquiryMutation(useQueryClient()));
 export const useSaveInquiry = () => useWrite(inquiryMutation(useQueryClient()));
 export const useConfirmBooking = () =>
   useWrite(bookingMutation(useQueryClient()));

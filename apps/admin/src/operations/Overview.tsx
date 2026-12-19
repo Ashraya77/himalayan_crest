@@ -1,4 +1,14 @@
 import { useState } from "react";
+import dynamic from "next/dynamic";
+
+const SalesChart = dynamic(() => import("./SalesChart"), {
+  ssr: false,
+  loading: () => (
+    <p className="empty" role="status">
+      Loading sales trends…
+    </p>
+  ),
+});
 import { useQuery } from "@tanstack/react-query";
 import { listOptions, queries } from "./query/options";
 import {
@@ -12,7 +22,11 @@ import {
 import { Icon, Avatar, Badge, State } from "./ui";
 
 export type Open = (value: Panel) => void;
-export type Go = (value: Page, filter?: string) => void;
+export type Go = (
+  value: Page,
+  filter?: string,
+  mode?: "list" | "calendar",
+) => void;
 
 export function Leads({ items, open }: { items: Inquiry[]; open: Open }) {
   if (!items.length) return <div className="empty">No matching inquiries.</div>;
@@ -120,6 +134,7 @@ function FollowUps({ open, go }: { open: Open; go: Go }) {
   );
 }
 export default function Overview({ open, go }: { open: Open; go: Go }) {
+  const [showTrends, setShowTrends] = useState(false);
   const sales = useQuery(
     listOptions("Inquiries", { filter: "open", limit: 1 }),
   );
@@ -216,7 +231,10 @@ export default function Overview({ open, go }: { open: Open; go: Go }) {
             </div>
           </button>
         ) : ops.data ? (
-          <button className="hero" onClick={() => go("Departures")}>
+          <button
+            className="hero"
+            onClick={() => go("Departures", "", "calendar")}
+          >
             <div className="scene">
               <span className="eyebrow">
                 <Icon name="flag" />
@@ -239,6 +257,13 @@ export default function Overview({ open, go }: { open: Open; go: Go }) {
         )}
         <FollowUps open={open} go={go} />
       </div>
+      <details
+        className="card analytics"
+        onToggle={(event) => setShowTrends(event.currentTarget.open)}
+      >
+        <summary>Inquiry and booking trends</summary>
+        {showTrends && <SalesChart />}
+      </details>
       <section className="card">
         <header>
           <h2>Recent inquiries</h2>

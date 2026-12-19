@@ -2,12 +2,21 @@
 import { useState, useRef, type FormEvent } from "react";
 import { request, failure, RequestError } from "./api";
 import { Brand } from "./ui";
-import Workspace from "./Workspace";
+import dynamic from "next/dynamic";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import QueryProvider from "../app/QueryProvider";
-import { sessionOptions } from "./query/options";
+import { sessionOptions } from "./query/session";
 import { keys } from "./query/keys";
+const Workspace = dynamic(() => import("./Workspace"), {
+  ssr: false,
+  loading: () => (
+    <p className="empty" role="status">
+      Opening workspace…
+    </p>
+  ),
+});
+
 type Step =
   | "checking"
   | "login"

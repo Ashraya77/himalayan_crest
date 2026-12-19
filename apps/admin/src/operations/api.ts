@@ -1,8 +1,14 @@
 export class RequestError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  readonly fields: { field: string; message: string }[];
+  constructor(
+    status: number,
+    message: string,
+    fields: { field: string; message: string }[] = [],
+  ) {
     super(message);
     this.status = status;
+    this.fields = fields;
   }
 }
 export const failure = (err: unknown) =>
@@ -16,6 +22,23 @@ export async function request<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
+  return adminFetch<T>("/api/v1/" + path, {
+    method,
+    signal,
+    ...(body === undefined
+      ? {}
+      : {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+  });
+}
+
+// Orval passes the versioned API path and serialized Fetch options here.
+export async function adminFetch<T>(
+  path: string,
+  options?: RequestInit,
+): Promise<T> {
   const local =
     window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1";
@@ -25,19 +48,15 @@ export async function request<T>(
   )
     .replace(/\/$/, "")
     .replace(/\/api\/v1$/, "");
-  const result = await fetch(origin + "/api/v1/" + path, {
-    method,
+  const timeout = AbortSignal.timeout(30_000);
+  const signal = options?.signal
+    ? AbortSignal.any([options.signal, timeout])
+    : timeout;
+  const result = await fetch(origin + path, {
+    ...options,
     credentials: "include",
     cache: "no-store",
-    signal: signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(30000)])
-      : AbortSignal.timeout(30000),
-    ...(body === undefined
-      ? {}
-      : {
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }),
+    signal,
   });
   if (!result.ok) {
     const status = result.status;
@@ -50,9 +69,23 @@ export async function request<T>(
       422: "Check the values and try again.",
       429: "Too many requests. Wait a moment and try again.",
     };
+    const fields: RequestError["fields"] = [];
+    if (status === 400 || status === 422) {
+      const payload: unknown = await result.json().catch(() => null);
+      if (Array.isArray(payload)) {
+        for (const issue of payload) {
+          if (
+            typeof issue?.field === "string" &&
+            typeof issue?.message === "string"
+          )
+            fields.push({ field: issue.field, message: issue.message });
+        }
+      }
+    }
     throw new RequestError(
       status,
       message[status] ?? "The server could not complete this request.",
+      fields,
     );
   }
   if (result.status === 204) return undefined as T;
@@ -63,3 +96,7 @@ export async function request<T>(
     );
   return result.json();
 }
+
+// Orval accepts one type parameter for the spec-declared error payload.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export type ErrorType<Payload> = RequestError;

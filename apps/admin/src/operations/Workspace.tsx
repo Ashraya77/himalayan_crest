@@ -6,10 +6,47 @@ import {
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { pages, date, type Page, type Panel } from "./model";
 import { Icon, Brand, Modal, Avatar } from "./ui";
-import Overview from "./Overview";
-import Directory from "./Directory";
-import Details from "./Details";
-import InquiryPanel from "./InquiryForm";
+import { useNavigation } from "./navigation";
+import dynamic from "next/dynamic";
+import { Toaster, toast } from "sonner";
+import { dialogToaster } from "./notifications";
+
+function LoadingModule() {
+  return (
+    <p className="empty moduleLoading" role="status">
+      Loading workspace…
+    </p>
+  );
+}
+
+const Overview = dynamic(() => import("./Overview"), {
+  loading: LoadingModule,
+});
+const Directory = dynamic(() => import("./Directory"), {
+  loading: LoadingModule,
+});
+const Details = dynamic(() => import("./Details"), { loading: LoadingModule });
+const InquiryPanel = dynamic(() => import("./InquiryForm"), {
+  loading: LoadingModule,
+});
+
+const CommandPalette = dynamic(() => import("./CommandPalette"), {
+  ssr: false,
+  loading: () => (
+    <p className="empty" role="status">
+      Loading commands…
+    </p>
+  ),
+});
+
+const DepartureCalendar = dynamic(() => import("./DepartureCalendar"), {
+  ssr: false,
+  loading: () => (
+    <p className="empty" role="status">
+      Loading calendar…
+    </p>
+  ),
+});
 
 const icons = ["grid", "inbox", "book", "map", "people"] as const;
 export default function Workspace({
@@ -31,19 +68,10 @@ export default function Workspace({
         .some((q) => q.state.data !== undefined && q.state.status === "error"),
     () => false,
   );
-  const [page, setPage] = useState<Page>(
-    () =>
-      pages.find(
-        (p) => p === new URLSearchParams(location.search).get("view"),
-      ) ?? "Overview",
-  );
-  const [filter, setFilter] = useState(
-    () => new URLSearchParams(location.search).get("filter") ?? "",
-  );
+  const [{ view: page, mode }, setNavigation] = useNavigation();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [dirty, setDirty] = useState(false);
 
-  const [message, notify] = useState("");
   const [today, setToday] = useState(() =>
     date(new Date().toISOString(), true),
   );
@@ -62,45 +90,57 @@ export default function Workspace({
     setDirty(false);
     setPanel(null);
   }
-  function go(target: Page, status = "") {
+  function go(target: Page, status = "", mode: "list" | "calendar" = "list") {
+    if (busy || (dirty && !window.confirm("Discard unsaved inquiry changes?")))
+      return;
     setPanel(null);
-    notify("");
-    const url = new URL(location.href);
-    if (target === "Overview") url.searchParams.delete("view");
-    else url.searchParams.set("view", target);
-    url.searchParams.delete("offset");
-    if (status) url.searchParams.set("filter", status);
-    else url.searchParams.delete("filter");
-    history.replaceState(history.state, "", url);
-    setPage(target);
-    setFilter(status);
+    setDirty(false);
+    void setNavigation({
+      view: target,
+      mode,
+      offset: 0,
+      filter: status,
+    });
     window.scrollTo(0, 0);
   }
   function done(text: string) {
     setDirty(false);
     setPanel(null);
-    notify(text);
+    toast.success(text, { toasterId: "workspace" });
   }
   useEffect(() => {
-    if (!message) return;
-    const id = setTimeout(() => notify(""), 3000);
-    return () => clearTimeout(id);
-  }, [message]);
+    function shortcuts(event: KeyboardEvent) {
+      if (
+        !(event.ctrlKey || event.metaKey) ||
+        event.key.toLowerCase() !== "k" ||
+        event.repeat
+      )
+        return;
+      event.preventDefault();
+      if (busy || dirty || (panel && panel.kind !== "Commands")) return;
+      setPanel(panel ? null : { kind: "Commands" });
+    }
+    window.addEventListener("keydown", shortcuts);
+    return () => window.removeEventListener("keydown", shortcuts);
+  }, [busy, dirty, panel]);
   useEffect(() => {
-    const id = setInterval(() => {
-      const current = date(new Date().toISOString(), true);
-      if (current !== today) {
-        setToday(current);
-        void client.invalidateQueries({
-          predicate: (q) =>
-            q.queryKey[0] === "Overview" ||
-            (q.queryKey[1] === "list" &&
-              (q.queryKey[0] === "Inquiries" ||
-                q.queryKey[0] === "Departures")),
-        });
-      }
-    }, 30000);
-    return () => clearInterval(id);
+    const dayMs = 86_400_000;
+    const nepalOffsetMs = 345 * 60_000;
+    const nextMidnight = dayMs - ((Date.now() + nepalOffsetMs) % dayMs);
+    const timeout = setTimeout(() => {
+      setToday(date(new Date().toISOString(), true));
+      void client.invalidateQueries({
+        predicate: ({ queryKey }) => {
+          if (queryKey[0] === "Overview") return true;
+          if (queryKey[1] !== "list") return false;
+          const params = queryKey[2] as { filter?: string } | undefined;
+          return ["overdue", "scheduled", "upcoming"].includes(
+            params?.filter ?? "",
+          );
+        },
+      });
+    }, nextMidnight + 100);
+    return () => clearTimeout(timeout);
   }, [today, client]);
   const nav = (
     <>
@@ -152,6 +192,14 @@ export default function Workspace({
           </span>
           <b>{page}</b>
           <button
+            className="link commandTrigger"
+            aria-keyshortcuts="Control+k Meta+k"
+            aria-label="Open command palette"
+            onClick={() => setPanel({ kind: "Commands" })}
+          >
+            <Icon name="search" /> Commands
+          </button>
+          <button
             className="link refresh"
             disabled={fetching}
             onClick={() => void client.refetchQueries({ type: "active" })}
@@ -193,15 +241,28 @@ export default function Workspace({
               Use Refresh to retry.
             </p>
           )}
+          {page === "Departures" && (
+            <div className="tabs calendarModes">
+              <button
+                aria-pressed={mode === "list"}
+                onClick={() => void setNavigation({ mode: "list" })}
+              >
+                List
+              </button>
+              <button
+                aria-pressed={mode === "calendar"}
+                onClick={() => void setNavigation({ mode: "calendar" })}
+              >
+                Calendar
+              </button>
+            </div>
+          )}
           {page === "Overview" ? (
             <Overview open={setPanel} go={go} />
+          ) : page === "Departures" && mode === "calendar" ? (
+            <DepartureCalendar open={setPanel} />
           ) : (
-            <Directory
-              key={page + filter}
-              initial={filter}
-              page={page}
-              open={setPanel}
-            />
+            <Directory key={page} page={page} open={setPanel} />
           )}
         </div>
       </main>
@@ -218,8 +279,15 @@ export default function Workspace({
               : panel.kind
           }
         >
+          <Toaster
+            id={dialogToaster}
+            position="bottom-center"
+            visibleToasts={2}
+          />
           {panel.kind === "Menu" ? (
             nav
+          ) : panel.kind === "Commands" ? (
+            <CommandPalette go={go} open={setPanel} />
           ) : panel.kind === "Inquiry" ? (
             <InquiryPanel
               id={panel.id}
@@ -233,11 +301,12 @@ export default function Workspace({
           )}
         </Modal>
       )}
-      {message && (
-        <div role="status" className="toast">
-          {message}
-        </div>
-      )}
+      <Toaster
+        id="workspace"
+        position="bottom-center"
+        closeButton
+        visibleToasts={2}
+      />
     </>
   );
 }
