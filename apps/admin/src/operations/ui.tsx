@@ -1,3 +1,4 @@
+import { failure } from "./api";
 import { useRef, useEffect, type ReactNode } from "react";
 import { label } from "./model";
 const glyphs = {
@@ -94,17 +95,25 @@ export function Modal({
     </dialog>
   );
 }
-export function State({ error, retry }: { error?: string; retry: () => void }) {
+export function State({
+  error,
+  refetch,
+}: {
+  error: unknown;
+  refetch: () => unknown;
+}) {
   return error ? (
     <div className="empty" role="alert">
-      {error}
-      <button className="link" onClick={retry}>
+      {failure(error)}
+      <button type="button" className="link" onClick={() => void refetch()}>
         Try again
       </button>
     </div>
   ) : (
-    <div className="empty" role="status">
-      Loading…
+    <div className="empty loadingRows" role="status" aria-label="Loading">
+      <span />
+      <span />
+      <span />
     </div>
   );
 }

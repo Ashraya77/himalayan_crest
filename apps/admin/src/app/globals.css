@@ -960,8 +960,7 @@ body:has(.hcDesk dialog[open]) {
   }
   & .summary,
   & .pager,
-  & .lookup,
-  & .statusForm {
+  & .lookup {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -969,19 +968,6 @@ body:has(.hcDesk dialog[open]) {
   }
   & .lookup input {
     max-width: 420px;
-  }
-  & .statusForm {
-    padding: 0 0 18px;
-    flex-wrap: wrap;
-    margin-bottom: 14px;
-    border-bottom: 1px solid var(--line);
-    align-items: flex-end;
-  }
-  & .statusForm label {
-    flex: 1;
-  }
-  & .statusForm small {
-    width: 100%;
   }
   & .summary {
     padding: 0 0 18px;
@@ -1055,5 +1041,298 @@ body:has(.hcDesk dialog[open]) {
     & .task .when svg {
       display: none;
     }
+  }
+}
+
+.hcDesk {
+  --ink: #142b3c;
+  --blue: #115f77;
+  --paper: #f3f6f7;
+  --line: #dde5e9;
+  --muted: #536978;
+  font-variant-numeric: tabular-nums;
+  & aside {
+    background: #102c3e;
+    color: #f5fcff;
+    border: 0;
+  }
+  & aside .brand span {
+    background: #c6f1e6;
+    color: #103849;
+  }
+  & aside nav small,
+  & aside .identity small {
+    color: #a1bccb;
+  }
+  & aside nav button,
+  & aside .signout {
+    color: #d3e1e8;
+  }
+  & aside nav button:hover {
+    background: #ffffff12;
+  }
+  & aside nav button[aria-current] {
+    background: #214858;
+    color: #c3f9eb;
+    box-shadow: inset 3px 0 #78deca;
+  }
+  & aside .identity {
+    border-color: #ffffff20;
+  }
+  & .primary:hover {
+    background: #0a485d;
+  }
+  & .tabs [aria-pressed="true"],
+  & .inside nav button[aria-current] {
+    background: #e2f3f2;
+    color: #075866;
+  }
+  & .tabs .late[aria-pressed="true"] {
+    background: #fff1e9;
+    color: #9e441f;
+  }
+  & .primary,
+  & .bar .link,
+  & .signout,
+  & .tabs button,
+  & .pager button {
+    min-height: 38px;
+  }
+  & button:disabled {
+    cursor: default;
+  }
+  & .hero,
+  & .vista {
+    background:
+      linear-gradient(100deg, #062436bd, transparent 95%),
+      linear-gradient(0deg, #061d30e6, transparent 83%),
+      url("/ama-dablam.webp") center 42% / cover #163958;
+  }
+  & .vista {
+    background-position: 56% center;
+  }
+  & .hero:hover .launch {
+    background: #0e4556;
+  }
+  & .due .tabs {
+    padding: 0 16px 10px;
+  }
+  & .due .tabs button {
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+  & .due .task {
+    padding-block: 9px;
+  }
+  & .due .task + .task {
+    border-top: 1px solid #edf2f4;
+  }
+  & .directory .lookup {
+    padding-bottom: 0;
+  }
+  & .directory .lookup input {
+    flex: 1;
+  }
+  & .directory .tabs {
+    padding: 12px 16px;
+  }
+  & .directory .tabs button {
+    padding: 7px 10px;
+  }
+  & .searchNote {
+    padding: 10px 20px;
+    background: #f4f9f9;
+    overflow-wrap: anywhere;
+  }
+  & .pager {
+    padding-block: 10px;
+  }
+  & .entry:hover,
+  & .task:hover,
+  & button.leadRow:hover {
+    background: #f2faf9;
+  }
+  & .ACTIVE,
+  & .CONVERTED {
+    color: #076252;
+    background: #def5eb;
+  }
+  & .CANCELLED,
+  & .LOST {
+    color: #953620;
+    background: #fff0eb;
+  }
+  & dialog {
+    width: min(560px, 96vw);
+  }
+  & dialog {
+    scroll-padding-block: 80px 95px;
+  }
+  & .inside a {
+    color: var(--blue);
+    text-underline-offset: 3px;
+  }
+  & .inside header {
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 18px;
+  }
+  & .inside legend {
+    font-size: 15px;
+    font-weight: 650;
+    padding: 0 0 12px;
+  }
+  & .inside fieldset + fieldset {
+    margin-top: 8px;
+  }
+  & .saveBar {
+    position: sticky;
+    bottom: 0;
+    padding: 12px 0;
+    background: white;
+    border-top: 1px solid var(--line);
+  }
+  & .saveBar button {
+    width: 100%;
+  }
+  & .saveBar p {
+    margin-bottom: 10px;
+  }
+  & .decision {
+    margin-top: 20px;
+    padding: 18px;
+    border-radius: 12px;
+    background: var(--paper);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  & .decision p {
+    width: 100%;
+  }
+  & .access h1 {
+    margin-bottom: 12px;
+  }
+  & .access p:not([role]) {
+    color: var(--muted);
+    margin-bottom: 28px;
+  }
+  & .access .primary {
+    min-height: 46px;
+    margin-top: 6px;
+  }
+  & .password {
+    display: block;
+    position: relative;
+  }
+  & .password input {
+    padding-right: 68px;
+  }
+  & .password button {
+    position: absolute;
+    right: 0;
+    top: 0;
+    height: 100%;
+    padding: 0 14px;
+  }
+  & .empty {
+    text-align: center;
+  }
+  & .entry .grow,
+  & .leadRow .person {
+    min-width: 0;
+  }
+  & .intro p {
+    max-width: 52ch;
+  }
+  @media (max-width: 780px) {
+    & .intro:has(.primary) p {
+      max-width: calc(100vw - 166px);
+    }
+    & .leadRow:not(.captions) > .followDate:has(time) {
+      display: block;
+      grid-column: 1/-1;
+      font-size: 12px;
+      margin-left: 41px;
+      color: var(--blue);
+    }
+    & .followDate time::before {
+      content: "Follow-up · ";
+    }
+    & .followDate small {
+      display: inline;
+    }
+    & .directory .tabs,
+    & .due .tabs {
+      padding-inline: 10px;
+    }
+    & .directory .tabs button {
+      font-size: 12px;
+      padding: 5px 8px;
+    }
+    & .lookup input {
+      font-size: 16px;
+    }
+    & .directory .lookup {
+      flex-wrap: wrap;
+    }
+    & .directory .lookup input {
+      min-width: 130px;
+    }
+    & .intro:not(:has(.primary)) h1 {
+      max-width: none;
+    }
+    & .bar {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+    }
+    & .due .task {
+      padding-block: 12px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & button {
+      transition: none;
+    }
+  }
+}
+
+.hcDesk {
+  & .related {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  & .related summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 6px 0;
+  }
+  & .related form,
+  & .related p {
+    margin-top: 12px;
+  }
+  & .relatedRow {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-block: 6px;
+  }
+  & .relatedRow button {
+    min-height: 34px;
+  }
+  & .loadingRows {
+    gap: 12px;
+    padding: 26px 18px;
+  }
+  & .loadingRows span {
+    background: var(--paper);
+    height: 14px;
+    border-radius: 6px;
+    width: 100%;
+  }
+  & .loadingRows span:last-child {
+    width: 68%;
+    justify-self: start;
   }
 }

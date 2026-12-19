@@ -29,6 +29,7 @@ import {
   TripAdvanceStatus,
 } from '../generated/prisma/enums.js';
 import {
+  nepalDate,
   activeAssignments,
   schedulingWrite,
 } from '../staff/staff-scheduling.js';
@@ -179,6 +180,8 @@ export class TripsService {
     type,
     status,
     staffMemberId,
+    search,
+    period,
     from,
     to,
     offset,
@@ -186,6 +189,9 @@ export class TripsService {
   }: TripListInput) {
     checkDateRange(from, to);
     const where: Prisma.TripWhereInput = {
+      OR: search
+        ? [{ title: { contains: search } }, { reference: { contains: search } }]
+        : undefined,
       packageId,
       type,
       status,
@@ -200,6 +206,18 @@ export class TripsService {
           }
         : undefined,
     };
+    if (period === 'upcoming') {
+      if (from || to || status)
+        throw new BadRequestException(
+          'Use upcoming separately from dates and status.',
+        );
+      const today = new Date(nepalDate() + 'T00:00:00.000Z');
+      where.startDate = {
+        gte: today,
+        lt: new Date(today.getTime() + 30 * 86_400_000),
+      };
+      where.status = { in: ['PLANNED', 'CONFIRMED'] };
+    }
     const [rows, total] = await this.db.$transaction(
       [
         this.db.trip.findMany({

@@ -1,4 +1,9 @@
-import { useEffect, useState } from "react";
+import {
+  useQueryClient,
+  useIsMutating,
+  useIsFetching,
+} from "@tanstack/react-query";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { pages, date, type Page, type Panel } from "./model";
 import { Icon, Brand, Modal, Avatar } from "./ui";
 import Overview from "./Overview";
@@ -14,24 +19,66 @@ export default function Workspace({
   name: string;
   logout: () => void;
 }) {
-  const [page, setPage] = useState<Page>("Overview");
-  const [filter, setFilter] = useState("");
+  const client = useQueryClient();
+  const busy = useIsMutating() > 0;
+  const fetching = useIsFetching() > 0;
+  const cache = client.getQueryCache();
+  const refreshFailed = useSyncExternalStore(
+    cache.subscribe,
+    () =>
+      cache
+        .findAll({ type: "active" })
+        .some((q) => q.state.data !== undefined && q.state.status === "error"),
+    () => false,
+  );
+  const [page, setPage] = useState<Page>(
+    () =>
+      pages.find(
+        (p) => p === new URLSearchParams(location.search).get("view"),
+      ) ?? "Overview",
+  );
+  const [filter, setFilter] = useState(
+    () => new URLSearchParams(location.search).get("filter") ?? "",
+  );
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [revision, refresh] = useState(0);
+  const [dirty, setDirty] = useState(false);
+
   const [message, notify] = useState("");
   const [today, setToday] = useState(() =>
     date(new Date().toISOString(), true),
   );
+  useEffect(() => {
+    if (!dirty) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  function closePanel() {
+    if (busy || (dirty && !window.confirm("Discard unsaved inquiry changes?")))
+      return;
+    setDirty(false);
+    setPanel(null);
+  }
   function go(target: Page, status = "") {
     setPanel(null);
+    notify("");
+    const url = new URL(location.href);
+    if (target === "Overview") url.searchParams.delete("view");
+    else url.searchParams.set("view", target);
+    url.searchParams.delete("offset");
+    if (status) url.searchParams.set("filter", status);
+    else url.searchParams.delete("filter");
+    history.replaceState(history.state, "", url);
     setPage(target);
     setFilter(status);
     window.scrollTo(0, 0);
   }
   function done(text: string) {
+    setDirty(false);
     setPanel(null);
-    refresh((n) => n + 1);
     notify(text);
   }
   useEffect(() => {
@@ -44,11 +91,17 @@ export default function Workspace({
       const current = date(new Date().toISOString(), true);
       if (current !== today) {
         setToday(current);
-        refresh((n) => n + 1);
+        void client.invalidateQueries({
+          predicate: (q) =>
+            q.queryKey[0] === "Overview" ||
+            (q.queryKey[1] === "list" &&
+              (q.queryKey[0] === "Inquiries" ||
+                q.queryKey[0] === "Departures")),
+        });
       }
     }, 30000);
     return () => clearInterval(id);
-  }, [today]);
+  }, [today, client]);
   const nav = (
     <>
       <Brand />
@@ -92,12 +145,16 @@ export default function Workspace({
             <Icon name="menu" />
           </button>
           <span className="crumb">
-            <Icon name="grid" /> Workspace <Icon name="next" />
+            <button onClick={() => go("Overview")}>
+              <Icon name="grid" /> Workspace
+            </button>{" "}
+            <Icon name="next" />
           </span>
           <b>{page}</b>
           <button
             className="link refresh"
-            onClick={() => refresh((n) => n + 1)}
+            disabled={fetching}
+            onClick={() => void client.refetchQueries({ type: "active" })}
           >
             <Icon name="refresh" />
             Refresh
@@ -107,7 +164,18 @@ export default function Workspace({
           <div className="intro">
             <div>
               <h1>{page === "Overview" ? "Operations overview" : page}</h1>
-              <p>{today} · Pokhara, Nepal</p>
+              <p>
+                {page === "Overview"
+                  ? today + " · Pokhara, Nepal"
+                  : {
+                      Inquiries: "Manage leads and follow-ups in Nepal time.",
+                      Bookings:
+                        "Review reservations and confirm pending bookings.",
+                      Departures:
+                        "Check trip dates, capacity and linked bookings.",
+                      Team: "Find staff contacts and language skills.",
+                    }[page]}
+              </p>
             </div>
             {(page === "Overview" || page === "Inquiries") && (
               <button
@@ -119,12 +187,17 @@ export default function Workspace({
               </button>
             )}
           </div>
+          {refreshFailed && (
+            <p role="alert">
+              Some records could not refresh. Showing the last available data.
+              Use Refresh to retry.
+            </p>
+          )}
           {page === "Overview" ? (
-            <Overview key={revision} open={setPanel} go={go} />
+            <Overview open={setPanel} go={go} />
           ) : (
             <Directory
               key={page + filter}
-              revision={revision}
               initial={filter}
               page={page}
               open={setPanel}
@@ -136,7 +209,7 @@ export default function Workspace({
         <Modal
           key={panel.kind}
           locked={busy}
-          close={() => setPanel(null)}
+          close={closePanel}
           title={
             panel.kind === "Inquiry"
               ? panel.id
@@ -151,11 +224,12 @@ export default function Workspace({
             <InquiryPanel
               id={panel.id}
               done={done}
+              dirty={dirty}
+              setDirty={setDirty}
               busy={busy}
-              lock={setBusy}
             />
           ) : (
-            <Details panel={panel} open={setPanel} />
+            <Details panel={panel} open={setPanel} done={done} busy={busy} />
           )}
         </Modal>
       )}

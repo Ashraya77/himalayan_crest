@@ -1,22 +1,18 @@
-import { useEffect, useState } from "react";
-
 export class RequestError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
+  readonly status: number;
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
   }
 }
 export const failure = (err: unknown) =>
   err instanceof RequestError
     ? err.message
     : "The API could not be reached. Check your connection and try again.";
-export const accessEvent = "crest:access-lost";
 
 export async function request<T>(
   path: string,
-  method: "GET" | "POST" | "PATCH" = "GET",
+  method: "GET" | "POST" | "PATCH" | "DELETE" = "GET",
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
@@ -45,9 +41,6 @@ export async function request<T>(
   });
   if (!result.ok) {
     const status = result.status;
-    if (!path.startsWith("auth/") && (status === 401 || status === 403)) {
-      window.dispatchEvent(new CustomEvent(accessEvent, { detail: status }));
-    }
     const message: Record<number, string> = {
       400: "Check the values and try again.",
       401: "Please sign in again.",
@@ -69,26 +62,4 @@ export async function request<T>(
       "Expected JSON from the API. Check NEXT_PUBLIC_API_URL.",
     );
   return result.json();
-}
-
-type Result<T> = { path: string; data?: T; error?: string };
-export function useResource<T>(path: string, revision = 0) {
-  const [version, setVersion] = useState(0);
-  const key = path + "#" + version + "-" + revision;
-  const [result, setResult] = useState<Result<T>>();
-  useEffect(() => {
-    const ctrl = new AbortController();
-    request<T>(path, "GET", undefined, ctrl.signal)
-      .then((data) => {
-        if (!ctrl.signal.aborted) setResult({ path: key, data });
-      })
-      .catch((err) => {
-        if (!ctrl.signal.aborted) setResult({ path: key, error: failure(err) });
-      });
-    return () => ctrl.abort();
-  }, [path, key]);
-  return {
-    ...(result?.path === key ? result : {}),
-    retry: () => setVersion((n) => n + 1),
-  };
 }

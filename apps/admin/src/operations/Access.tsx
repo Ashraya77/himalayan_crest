@@ -1,17 +1,13 @@
 "use client";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { accessEvent, request, failure, RequestError } from "./api";
+import { useState, useRef, type FormEvent } from "react";
+import { request, failure, RequestError } from "./api";
 import { Brand } from "./ui";
-import Peaks from "./Peaks";
 import Workspace from "./Workspace";
 
-type User = {
-  id: string;
-  role: string;
-  name?: string;
-  email: string;
-  mustChangePassword?: boolean;
-};
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import QueryProvider from "../app/QueryProvider";
+import { sessionOptions } from "./query/options";
+import { keys } from "./query/keys";
 type Step =
   | "checking"
   | "login"
@@ -33,76 +29,61 @@ const titles = {
 };
 
 export default function Access() {
-  const [step, setStep] = useState<Step>("checking");
-  const [user, setUser] = useState<User>();
+  const client = useQueryClient();
+  const [screen, setStep] = useState<Step | null>(null);
+  const session = useQuery({ ...sessionOptions, enabled: screen === null });
+  const user = session.data;
+  const step: Step =
+    screen ??
+    (session.isError
+      ? session.error instanceof RequestError && session.error.status === 403
+        ? "denied"
+        : "offline"
+      : session.isPending
+        ? "checking"
+        : !user
+          ? "login"
+          : user.role !== "admin"
+            ? "denied"
+            : user.mustChangePassword
+              ? "change"
+              : "ready");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const submitted = useRef(false);
+  const [visible, showPassword] = useState(false);
+  const [message, setNotice] = useState("");
+  const notice =
+    step === "offline"
+      ? failure(session.error)
+      : message ||
+        (step === "denied"
+          ? "Sign in with a business administrator account."
+          : "");
   function reset(next: Step, message = "") {
-    setUser(undefined);
+    void client.cancelQueries({ queryKey: keys.session });
+    client.setQueryData(keys.session, null);
+    showPassword(false);
     setStep(next);
     setNotice(message);
   }
-  const check = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const data = await request<{ user: User } | null>(
-        "auth/get-session",
-        "GET",
-        undefined,
-        signal,
+  function expire(status: number) {
+    if (status === 403)
+      reset(
+        "denied",
+        "The API denied access. Check your account setup or sign in again.",
       );
-      if (signal?.aborted) return;
-      if (!data?.user) {
-        reset("login");
-        return;
-      }
-      if (data.user.role !== "admin") {
-        reset("denied", "Sign in with a business administrator account.");
-        return;
-      }
-      setNotice("");
-      setUser(data.user);
-      setStep(data.user.mustChangePassword ? "change" : "ready");
-    } catch (err) {
-      if (signal?.aborted) return;
-      if (err instanceof RequestError && err.status === 401) reset("login");
-      else reset("offline", failure(err));
-    }
-  }, []);
-  useEffect(() => {
-    const ctrl = new AbortController();
-    queueMicrotask(() => {
-      if (!ctrl.signal.aborted) void check(ctrl.signal);
-    });
-    function expire(event: Event) {
-      if ((event as CustomEvent).detail === 403)
-        reset(
-          "denied",
-          "The API denied access. Check your account setup or sign in again.",
-        );
-      else reset("login", "Your session expired. Sign in again.");
-    }
-    window.addEventListener(accessEvent, expire);
-    return () => {
-      ctrl.abort();
-      window.removeEventListener(accessEvent, expire);
-    };
-  }, [check]);
-  useEffect(() => {
-    if (step !== "ready") return;
-    const ctrl = new AbortController();
-    function refresh() {
-      if (!document.hidden) void check(ctrl.signal);
-    }
-    document.addEventListener("visibilitychange", refresh);
-    const interval = setInterval(refresh, 300000);
-    return () => {
-      clearInterval(interval);
-      ctrl.abort();
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [step, check]);
+    else reset("login", "Your session expired. Sign in again.");
+  }
+  async function check() {
+    setStep("checking");
+    setNotice("");
+    await session.refetch();
+    setStep(null);
+  }
+  // Keep passwords and verification codes out of the query and mutation caches.
   async function logout() {
-    if (busy) return;
+    if (submitted.current) return;
+    submitted.current = true;
     setBusy(true);
     reset("checking");
     try {
@@ -111,12 +92,14 @@ export default function Access() {
     } catch {
       reset("denied", "Could not confirm sign-out. Please retry.");
     } finally {
+      submitted.current = false;
       setBusy(false);
     }
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (submitted.current) return;
+    submitted.current = true;
     const fields = new FormData(e.currentTarget);
     setBusy(true);
     setNotice("");
@@ -154,6 +137,7 @@ export default function Access() {
           { code: String(fields.get("code")).trim() },
         );
       }
+      showPassword(false);
       await check();
     } catch (err) {
       setNotice(
@@ -166,23 +150,35 @@ export default function Access() {
           : failure(err),
       );
     } finally {
+      submitted.current = false;
       setBusy(false);
     }
   }
   if (step === "ready" && user)
     return (
-      <Workspace key={user.id} name={user.name || user.email} logout={logout} />
+      <QueryProvider key={user.id} onDenied={expire}>
+        <Workspace name={user.name || user.email} logout={logout} />
+      </QueryProvider>
     );
   const challenge = step === "totp" || step === "backup";
   return (
     <div className="access">
       <div className="vista">
-        <Peaks />
-        <strong>Himalayan Crest</strong>
+        <strong>
+          Operations
+          <br />
+          workspace
+        </strong>
       </div>
       <section>
         <Brand />
         <h1>{titles[step]}</h1>
+        {step === "login" && (
+          <p>
+            Use your business admin account to access Himalayan Crest
+            operations.
+          </p>
+        )}
         {notice && <p role="alert">{notice}</p>}
         {(step === "login" || step === "change" || challenge) && (
           <form key={step} onSubmit={submit}>
@@ -200,12 +196,23 @@ export default function Access() {
                 </label>
                 <label>
                   Password
-                  <input
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                  />
+                  <span className="password">
+                    <input
+                      aria-label="Password"
+                      name="password"
+                      type={visible ? "text" : "password"}
+                      autoComplete="current-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="link"
+                      aria-label={visible ? "Hide password" : "Show password"}
+                      onClick={() => showPassword(!visible)}
+                    >
+                      {visible ? "Hide" : "Show"}
+                    </button>
+                  </span>
                 </label>
               </>
             )}
@@ -287,7 +294,6 @@ export default function Access() {
           <button
             className="primary"
             onClick={() => {
-              reset("checking");
               void check();
             }}
           >

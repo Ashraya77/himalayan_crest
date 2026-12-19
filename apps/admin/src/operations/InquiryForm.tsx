@@ -1,8 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { request, useResource, failure } from "./api";
+import { failure, RequestError } from "./api";
+import { useQuery } from "@tanstack/react-query";
+import { queries } from "./query/options";
+
+import { useSaveInquiry } from "./query/mutations";
 import {
   type Inquiry,
-  type List,
   transitions,
   changes,
   localInput,
@@ -15,14 +18,17 @@ type Props = {
   id?: string;
   done: (message: string) => void;
   busy: boolean;
-  lock: (flag: boolean) => void;
+  dirty: boolean;
+  setDirty: (value: boolean) => void;
 };
 export default function InquiryPanel(props: Props) {
   if (!props.id) return <Editor {...props} />;
   return <Existing {...props} id={props.id} />;
 }
 function Existing(props: Props & { id: string }) {
-  const row = useResource<{ inquiry: Inquiry }>("admin/inquiries/" + props.id);
+  const row = useQuery(queries.inquiry(props.id));
+  if (!props.dirty && row.isFetching && !row.isFetchedAfterMount)
+    return <State {...row} />;
   return row.data ? (
     <Editor {...props} item={row.data.inquiry} />
   ) : (
@@ -33,9 +39,7 @@ function Packages({ current }: { current?: string | null }) {
   const [page, setPage] = useState(0);
   const [selection, setSelection] = useState(current ?? "");
   const [selectedName, setName] = useState("Current package");
-  const list = useResource<List<{ packages: { title: string; id: string }[] }>>(
-    "admin/packages?limit=50&offset=" + page * 50,
-  );
+  const list = useQuery(queries.packages(page * 50));
   if (!list.data)
     return (
       <>
@@ -70,14 +74,16 @@ function Packages({ current }: { current?: string | null }) {
         <div className="pager">
           <button
             type="button"
-            disabled={page === 0}
+            disabled={list.isPlaceholderData || page === 0}
             onClick={() => setPage(page - 1)}
           >
             Previous packages
           </button>
           <button
             type="button"
-            disabled={(page + 1) * 50 >= list.data.total}
+            disabled={
+              list.isPlaceholderData || (page + 1) * 50 >= list.data.total
+            }
             onClick={() => setPage(page + 1)}
           >
             More packages
@@ -87,20 +93,30 @@ function Packages({ current }: { current?: string | null }) {
     </div>
   );
 }
-function Editor({ item, done, lock, busy }: Props & { item?: Inquiry }) {
+function Editor({
+  item: initial,
+  done,
+  busy,
+  dirty,
+  setDirty,
+}: Props & { item?: Inquiry }) {
+  // The revision must match the uncontrolled inputs, even if the detail refetches.
+  const [item] = useState(initial);
+  const save = useSaveInquiry();
   const [warning, setWarning] = useState("");
-  const [dirty, setDirty] = useState(false);
+
+  const [status, setStatus] = useState(item?.status);
+  const closing = status === "CLOSED" || status === "LOST";
   const readOnly = item?.status === "CONVERTED";
-  async function submit(e: FormEvent<HTMLFormElement>, statusOnly = false) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy || readOnly) return;
+    if (busy || save.isPending || readOnly) return;
     const fields = new FormData(e.currentTarget);
-    const path = "admin/inquiries" + (item ? "/" + item.id : "");
-    let body: object;
+
+    let body: Partial<Inquiry>;
     try {
-      body = statusOnly
-        ? { status: fields.get("status") }
-        : changes(fields, item);
+      body = changes(fields, item);
+      if (item && item.status !== status) body = { ...body, status };
     } catch (err) {
       setWarning(err instanceof Error ? err.message : "Check your values.");
       return;
@@ -111,25 +127,21 @@ function Editor({ item, done, lock, busy }: Props & { item?: Inquiry }) {
       return;
     }
     setWarning("");
-    lock(true);
-    try {
-      await request(
-        path + (statusOnly ? "/status" : ""),
-        item ? "PATCH" : "POST",
-        body,
-      );
-      done(
-        statusOnly
-          ? "Status updated"
-          : item
-            ? "Inquiry updated"
-            : "Inquiry created",
-      );
-    } catch (err) {
-      setWarning(failure(err));
-    } finally {
-      lock(false);
-    }
+    save.mutate(
+      {
+        id: item?.id,
+        body: item ? { ...body, expectedUpdatedAt: item.updatedAt } : body,
+      },
+      {
+        onSuccess: () => done(item ? "Inquiry updated" : "Inquiry created"),
+        onError: (error) =>
+          setWarning(
+            error instanceof RequestError && error.status === 409
+              ? "Could not save this version. Copy your changes, then reopen the inquiry to review the latest details."
+              : failure(error),
+          ),
+      },
+    );
   }
   return (
     <>
@@ -140,38 +152,30 @@ function Editor({ item, done, lock, busy }: Props & { item?: Inquiry }) {
         </div>
       )}
       {item?.message && <p className="notice">{item.message}</p>}
-      {item && !readOnly && (
-        <form className="statusForm" onSubmit={(e) => submit(e, true)}>
+      <form onChange={() => setDirty(true)} onSubmit={submit}>
+        {item && !readOnly && (
           <label>
-            Change status
+            Inquiry status
             <select
-              name="status"
-              required
-              defaultValue=""
-              disabled={busy || dirty}
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              disabled={busy}
             >
-              <option value="" disabled>
-                Select status
-              </option>
-              {transitions[item.status]?.map((s) => (
-                <option value={s} key={s}>
+              {[item.status, ...(transitions[item.status] ?? [])].map((s) => (
+                <option key={s} value={s}>
                   {label(s)}
                 </option>
               ))}
             </select>
+            {closing && (
+              <span>
+                Closed and lost inquiries have no scheduled follow-up.
+              </span>
+            )}
           </label>
-          <button className="primary" disabled={busy || dirty}>
-            Apply
-          </button>
-          <small>
-            {dirty
-              ? "Save your edits, then reopen to change status."
-              : "Closing or marking lost clears the follow-up."}
-          </small>
-        </form>
-      )}
-      <form onChange={() => setDirty(true)} onSubmit={(e) => submit(e)}>
+        )}
         <fieldset disabled={busy || readOnly}>
+          <legend>Contact details</legend>
           <label>
             Customer name
             <input
@@ -202,7 +206,32 @@ function Editor({ item, done, lock, busy }: Props & { item?: Inquiry }) {
             </label>
           </div>
           <small>Include an email or phone number.</small>
+        </fieldset>
+        <fieldset disabled={busy || readOnly}>
+          <legend>Trip preferences</legend>
           <Packages current={item?.packageId} />
+          <div className="pair">
+            <label>
+              Preferred start
+              <input
+                name="preferredStartDate"
+                type="date"
+                min="1000-01-01"
+                max="9999-12-31"
+                defaultValue={item?.preferredStartDate ?? ""}
+              />
+            </label>
+            <label>
+              Preferred end
+              <input
+                name="preferredEndDate"
+                type="date"
+                min="1000-01-01"
+                max="9999-12-31"
+                defaultValue={item?.preferredEndDate ?? ""}
+              />
+            </label>
+          </div>
           <div className="pair">
             <label>
               Travelers
@@ -229,10 +258,14 @@ function Editor({ item, done, lock, busy }: Props & { item?: Inquiry }) {
               </select>
             </label>
           </div>
+        </fieldset>
+        <fieldset disabled={busy || readOnly}>
+          <legend>Follow-up</legend>
           <label>
-            Follow-up in Nepal time
+            Date and time (Nepal)
             <input
               type="datetime-local"
+              disabled={closing}
               name="nextFollowUpAt"
               defaultValue={localInput(item?.nextFollowUpAt)}
             />
@@ -247,14 +280,16 @@ function Editor({ item, done, lock, busy }: Props & { item?: Inquiry }) {
             />
           </label>
         </fieldset>
-        {warning && <p role="alert">{warning}</p>}
-        {readOnly ? (
-          <p>Converted inquiries are read-only.</p>
-        ) : (
-          <button className="primary" disabled={busy}>
-            {busy ? "Saving…" : item ? "Save changes" : "Create inquiry"}
-          </button>
-        )}
+        <div className="saveBar">
+          {warning && <p role="alert">{warning}</p>}
+          {readOnly ? (
+            <p>Converted inquiries are read-only.</p>
+          ) : (
+            <button className="primary" disabled={busy || (!!item && !dirty)}>
+              {busy ? "Saving…" : item ? "Save changes" : "Create inquiry"}
+            </button>
+          )}
+        </div>
       </form>
     </>
   );

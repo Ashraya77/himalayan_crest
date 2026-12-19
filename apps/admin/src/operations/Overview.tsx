@@ -1,17 +1,16 @@
-import { useResource } from "./api";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { listOptions, queries } from "./query/options";
 import {
   label,
   date,
   localInput,
   type Page,
   type Panel,
-  type Sales,
-  type Operations,
-  type List,
   type Inquiry,
 } from "./model";
 import { Icon, Avatar, Badge, State } from "./ui";
-import Peaks from "./Peaks";
+
 export type Open = (value: Panel) => void;
 export type Go = (value: Page, filter?: string) => void;
 
@@ -39,61 +38,106 @@ export function Leads({ items, open }: { items: Inquiry[]; open: Open }) {
           <span>{l.email || l.phone}</span>
           <span>{label(l.source)}</span>
           <Badge status={l.status} />
-          <span>{l.nextFollowUpAt ? date(l.nextFollowUpAt) : "—"}</span>
+          <span className="followDate">
+            {l.nextFollowUpAt ? (
+              <time dateTime={l.nextFollowUpAt}>
+                {date(l.nextFollowUpAt)}{" "}
+                <small>{localInput(l.nextFollowUpAt).slice(-5)} NPT</small>
+              </time>
+            ) : (
+              "—"
+            )}
+          </span>
           <Icon name="next" />
         </button>
       ))}
     </div>
   );
 }
-function FollowUp({
-  lead,
-  open,
-}: {
-  lead: Sales["upcomingFollowUps"][number];
-  open: Open;
-}) {
-  const result = useResource<{ inquiry: Inquiry }>(
-    "admin/inquiries/" + lead.id,
+function FollowUps({ open, go }: { open: Open; go: Go }) {
+  const [queue, select] = useState("scheduled");
+  const scheduled = useQuery(
+    listOptions("Inquiries", { filter: "scheduled", limit: 4 }),
   );
-  const name = result.data?.inquiry.fullName;
+  const overdue = useQuery(
+    listOptions("Inquiries", { filter: "overdue", limit: 4 }),
+  );
+  const result = queue === "scheduled" ? scheduled : overdue;
   return (
-    <button
-      className="task"
-      onClick={() => open({ kind: "Inquiry", id: lead.id })}
-    >
-      <Avatar name={name || "Inquiry"} />
-      <span className="grow">
-        <b>{name ?? (result.error ? "Open inquiry" : "Loading…")}</b>
-        <small>{label(lead.status)}</small>
-      </span>
-      <span className="when">
-        <Icon name="clock" />
-        {lead.nextFollowUpAt && date(lead.nextFollowUpAt)} ·{" "}
-        {localInput(lead.nextFollowUpAt).slice(-5)}
-      </span>
-    </button>
+    <section className="card due">
+      <header>
+        <h2>Follow-ups</h2>
+        <button className="link" onClick={() => go("Inquiries", queue)}>
+          View all <Icon name="arrow" />
+        </button>
+      </header>
+      <div className="tabs">
+        <button
+          aria-pressed={queue === "scheduled"}
+          onClick={() => select("scheduled")}
+        >
+          Next 7 days · {scheduled.data?.total ?? "—"}
+        </button>
+        <button
+          className="late"
+          aria-pressed={queue === "overdue"}
+          onClick={() => select("overdue")}
+        >
+          Overdue · {overdue.data?.total ?? "—"}
+        </button>
+      </div>
+      {!result.data ? (
+        <State {...result} />
+      ) : !result.data.total ? (
+        <div className="empty">
+          {queue === "scheduled"
+            ? "No follow-ups in the next 7 days."
+            : "No overdue follow-ups."}
+        </div>
+      ) : (
+        result.data.inquiries.map((lead) => (
+          <button
+            key={lead.id}
+            className="task"
+            onClick={() => open({ kind: "Inquiry", id: lead.id })}
+          >
+            <Avatar name={lead.fullName} />
+            <span className="grow">
+              <b>{lead.fullName}</b>
+              <small>{label(lead.status)}</small>
+            </span>
+            {lead.nextFollowUpAt && (
+              <time className="when" dateTime={lead.nextFollowUpAt}>
+                <Icon name="clock" />
+                {date(lead.nextFollowUpAt)} ·{" "}
+                {localInput(lead.nextFollowUpAt).slice(-5)} NPT
+              </time>
+            )}
+          </button>
+        ))
+      )}
+    </section>
   );
 }
 export default function Overview({ open, go }: { open: Open; go: Go }) {
-  const sales = useResource<Sales>("admin/reports/sales?limit=4");
-  const ops = useResource<Operations>("admin/reports/operations?limit=1");
-  const recent = useResource<List<{ inquiries: Inquiry[] }>>(
-    "admin/inquiries?limit=5",
+  const sales = useQuery(
+    listOptions("Inquiries", { filter: "open", limit: 1 }),
   );
-  const pending = useResource<{ total: number }>(
-    "admin/bookings?status=PENDING&limit=1",
+  const ops = useQuery(queries.operations);
+  const recent = useQuery(listOptions("Inquiries", { limit: 5 }));
+  const pending = useQuery(
+    listOptions("Bookings", { filter: "PENDING", limit: 1 }),
   );
   const trip = ops.data?.departures[0];
   const readiness = ops.data?.readiness.find((r) => r.tripId === trip?.id);
   const stats = [
     [
       "Open inquiries",
-      sales.data?.pendingInquiries,
+      sales.data?.total,
       "All channels",
       "inbox",
       "Inquiries",
-      "",
+      "open",
     ],
     [
       "Pending bookings",
@@ -134,6 +178,7 @@ export default function Overview({ open, go }: { open: Open; go: Go }) {
           </button>
         ))}
       </div>
+      {sales.error && <State {...sales} />}
       {pending.error && <State {...pending} />}
       <div className="split">
         {trip ? (
@@ -141,7 +186,6 @@ export default function Overview({ open, go }: { open: Open; go: Go }) {
             className="hero"
             onClick={() => open({ kind: "Departure", id: trip.id })}
           >
-            <Peaks />
             <div className="scene">
               <span className="eyebrow">
                 <Icon name="flag" />
@@ -171,37 +215,29 @@ export default function Overview({ open, go }: { open: Open; go: Go }) {
               </div>
             </div>
           </button>
+        ) : ops.data ? (
+          <button className="hero" onClick={() => go("Departures")}>
+            <div className="scene">
+              <span className="eyebrow">
+                <Icon name="flag" />
+                Departure calendar
+              </span>
+              <div className="summit">
+                <h2>No departures in the next 30 days</h2>
+              </div>
+              <div className="tripFacts">
+                <span>
+                  Browse departures <Icon name="arrow" />
+                </span>
+              </div>
+            </div>
+          </button>
         ) : (
           <section className="card">
-            {ops.data ? (
-              <div className="empty">
-                No departures scheduled in the next 30 days.
-              </div>
-            ) : (
-              <State {...ops} />
-            )}
+            <State {...ops} />
           </section>
         )}
-        <section className="card due">
-          <header>
-            <h2>Follow-ups</h2>
-            <small>
-              {sales.data?.upcomingFollowUps.length === 4 ? "First 4 · " : ""}7
-              days · NPT
-            </small>
-          </header>
-          {sales.data ? (
-            sales.data.upcomingFollowUps.length ? (
-              sales.data.upcomingFollowUps.map((lead) => (
-                <FollowUp key={lead.id} lead={lead} open={open} />
-              ))
-            ) : (
-              <div className="empty">No upcoming follow-ups.</div>
-            )
-          ) : (
-            <State {...sales} />
-          )}
-        </section>
+        <FollowUps open={open} go={go} />
       </div>
       <section className="card">
         <header>

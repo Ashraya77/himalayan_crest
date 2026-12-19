@@ -59,7 +59,8 @@ export class TripsController {
   }
 
   @Get()
-  @ApiReservationPage(false)
+  @ApiReservationPage()
+  @ApiQuery({ name: 'period', required: false, enum: ['upcoming'] })
   @ApiQuery({ name: 'packageId', required: false, type: String })
   @ApiQuery({ name: 'staffMemberId', required: false, type: String })
   @ApiQuery({

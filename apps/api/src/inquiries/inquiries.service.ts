@@ -132,6 +132,19 @@ export class InquiriesService {
       packageId,
       customerId,
     };
+    const scheduled = query.queue === 'scheduled';
+    const overdue = query.queue === 'overdue';
+    if (query.queue) {
+      where.status = { in: ['NEW', 'CONTACTED', 'NEGOTIATING'] };
+      const now = new Date();
+      if (overdue) where.nextFollowUpAt = { lt: now };
+      if (scheduled) {
+        where.nextFollowUpAt = {
+          gte: now,
+          lt: new Date(now.getTime() + 7 * 86_400_000),
+        };
+      }
+    }
     if (followUpDate) {
       const till = new Date(followUpDate);
       till.setUTCDate(till.getUTCDate() + 1);
@@ -148,7 +161,10 @@ export class InquiriesService {
       [
         this.db.inquiry.findMany({
           where,
-          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          orderBy:
+            scheduled || overdue
+              ? [{ nextFollowUpAt: 'asc' }, { id: 'asc' }]
+              : [{ createdAt: 'desc' }, { id: 'asc' }],
           skip: offset,
           take: limit,
         }),
@@ -170,10 +186,29 @@ export class InquiriesService {
     return { inquiry: { ...inquiryView(inquiry), booking: inquiry.booking } };
   }
 
-  async update(id: string, data: UpdateInquiryInput) {
+  async update(id: string, { expectedUpdatedAt, ...data }: UpdateInquiryInput) {
     return this.edit(id, async (tx, current) => {
       if (current.status === InquiryStatus.CONVERTED)
         throw new ConflictException('Converted inquiries are read-only.');
+      if (
+        expectedUpdatedAt &&
+        current.updatedAt.toISOString() !== expectedUpdatedAt
+      )
+        throw new ConflictException('Inquiry changed since it was opened.');
+      if (
+        data.status &&
+        data.status !== current.status &&
+        !transitions[current.status].includes(data.status)
+      ) {
+        throw new ConflictException(
+          'This inquiry status transition is not allowed.',
+        );
+      }
+      if (
+        data.status === InquiryStatus.CLOSED ||
+        data.status === InquiryStatus.LOST
+      )
+        data.nextFollowUpAt = null;
       checkInquiry({ ...current, ...data });
       await this.checkLinks(tx, data.customerId, data.packageId);
       return {
@@ -183,28 +218,7 @@ export class InquiriesService {
   }
 
   async setStatus(id: string, status: InquiryStatusInput['status']) {
-    return this.edit(id, async (tx, current) => {
-      if (current.status === status) return { inquiry: inquiryView(current) };
-      if (!transitions[current.status].includes(status)) {
-        throw new ConflictException(
-          'This inquiry status transition is not allowed.',
-        );
-      }
-      return {
-        inquiry: inquiryView(
-          await tx.inquiry.update({
-            where: { id },
-            data: {
-              status,
-              nextFollowUpAt:
-                status === InquiryStatus.CLOSED || status === InquiryStatus.LOST
-                  ? null
-                  : undefined,
-            },
-          }),
-        ),
-      };
-    });
+    return this.update(id, { status });
   }
 
   private edit<T>(

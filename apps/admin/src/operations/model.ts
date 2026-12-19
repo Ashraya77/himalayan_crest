@@ -18,6 +18,7 @@ export const transitions: Record<string, string[]> = {
   CONVERTED: [],
 };
 export type Inquiry = {
+  updatedAt: string;
   id: string;
   fullName: string;
   email: string | null;
@@ -25,6 +26,8 @@ export type Inquiry = {
   status: string;
   source: string;
   packageId: string | null;
+  preferredStartDate: string | null;
+  preferredEndDate: string | null;
   nextFollowUpAt: string | null;
   groupSize: number | null;
   notes: string | null;
@@ -39,7 +42,9 @@ export type Departure = {
   status: string;
 };
 export type Booking = {
+  updatedAt: string;
   id: string;
+  customerId: string;
   bookingReference: string;
   packageTitleSnapshot: string;
   startDate: string;
@@ -67,10 +72,6 @@ export type Operations = {
   departureTotal: number;
   departures: Departure[];
   readiness: { tripId: string; ready: boolean }[];
-};
-export type Sales = {
-  pendingInquiries: number;
-  upcomingFollowUps: Pick<Inquiry, "id" | "nextFollowUpAt" | "status">[];
 };
 export type Panel =
   | { kind: "Inquiry"; id?: string }
@@ -117,6 +118,8 @@ export function changes(fields: FormData, item?: Inquiry) {
   const read = (name: string) => String(fields.get(name) ?? "").trim();
   const due = read("nextFollowUpAt");
   const values = {
+    preferredStartDate: read("preferredStartDate") || null,
+    preferredEndDate: read("preferredEndDate") || null,
     fullName: read("fullName"),
     phone: read("phone") || null,
     email: read("email") || null,
@@ -130,6 +133,12 @@ export function changes(fields: FormData, item?: Inquiry) {
         ? item.nextFollowUpAt
         : followUp(due),
   };
+  if (
+    values.preferredStartDate &&
+    values.preferredEndDate &&
+    values.preferredEndDate < values.preferredStartDate
+  )
+    throw Error("The preferred end date must be on or after the start date.");
   if (!values.fullName || !(values.phone || values.email))
     throw Error("Enter a name and at least one contact method.");
   if (

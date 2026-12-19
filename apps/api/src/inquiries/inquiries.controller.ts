@@ -84,6 +84,13 @@ export class InquiriesController {
   @ApiQuery({ name: 'source', required: false, enum: InquirySource })
   @ApiQuery({ name: 'status', required: false, enum: InquiryStatus })
   @ApiQuery({ name: 'packageId', required: false, type: String })
+  @ApiQuery({
+    name: 'queue',
+    required: false,
+    enum: ['open', 'overdue', 'scheduled'],
+    description:
+      'Open inquiries, past due follow-ups or follow-ups in the next seven days. Excludes status and followUpDate filters.',
+  })
   @ApiQuery({ name: 'followUpDate', required: false, type: String })
   list(@Query(new ZodValidation(inquiryListQuery)) query: InquiryListInput) {
     return this.inquiries.list(query);
@@ -97,7 +104,8 @@ export class InquiriesController {
 
   @Patch(':id')
   @ApiOperation({
-    summary: 'Update inquiry details, customer link, quote or follow-up',
+    summary:
+      'Update inquiry details, status, customer link, quote or follow-up',
   })
   @ApiZodBody(updateInquiryBody)
   update(

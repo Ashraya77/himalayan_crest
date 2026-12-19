@@ -315,6 +315,8 @@ test('trip and assignment API on MariaDB', async (t) => {
           ).title,
           'Catalog change',
         );
+        const byReference = await adminRoute('GET', '?search=' + encodeURIComponent(privateTrip.reference));
+        assert.deepEqual(byReference.trips.map(({ id }) => id), [privateTrip.id]);
         const listing = await adminRoute(
           'GET',
           '?type=PRIVATE&status=PLANNED&packageId=' +

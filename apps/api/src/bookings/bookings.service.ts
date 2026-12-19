@@ -233,10 +233,15 @@ export class BookingsService {
     });
   }
 
-  async confirm(id: string) {
+  async confirm(id: string, expectedUpdatedAt?: string) {
     return this.edit(id, async (tx, booking) => {
       if (booking.status === BookingStatus.CONFIRMED)
         return { booking: bookingView(booking) };
+      if (
+        expectedUpdatedAt &&
+        booking.updatedAt.toISOString() !== expectedUpdatedAt
+      )
+        throw new ConflictException('Booking changed since it was opened.');
       return {
         booking: bookingView(
           await auditResult(

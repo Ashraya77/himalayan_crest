@@ -37,6 +37,7 @@ export const cancelTripBody = z.strictObject({
   reason: z.string().trim().min(1).max(5000),
 });
 export const tripListQuery = z.strictObject({
+  period: z.literal('upcoming').optional(),
   ...paginationFields,
   packageId: z.uuid().optional(),
   staffMemberId: z.uuid().optional(),

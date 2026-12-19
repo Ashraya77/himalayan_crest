@@ -24,6 +24,7 @@ import { BookingsService } from './bookings.service.js';
 import {
   bookingListQuery,
   cancelBookingBody,
+  confirmBookingBody,
   createBookingBody,
   createTravelerBody,
   updateBookingBody,
@@ -82,8 +83,13 @@ export class BookingsController {
   @Post(':id/confirm')
   @HttpCode(200)
   @ApiOperation({ summary: 'Confirm a pending booking' })
-  confirm(@Param('id', ParseUUIDPipe) id: string) {
-    return this.bookings.confirm(id);
+  @ApiZodBody(confirmBookingBody)
+  confirm(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidation(confirmBookingBody.optional()))
+    input?: { expectedUpdatedAt?: string },
+  ) {
+    return this.bookings.confirm(id, input?.expectedUpdatedAt);
   }
 
   @Post(':id/cancel')

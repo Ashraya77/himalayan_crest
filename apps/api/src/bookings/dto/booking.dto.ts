@@ -25,6 +25,10 @@ const editableBookingFields = {
   notes: noteInput,
 };
 
+export const confirmBookingBody = z.strictObject({
+  expectedUpdatedAt: z.iso.datetime().optional(),
+});
+
 export const createBookingBody = z.strictObject({
   ...editableBookingFields,
   customerId: z.uuid(),

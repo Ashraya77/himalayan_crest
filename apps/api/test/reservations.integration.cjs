@@ -375,9 +375,19 @@ test('customer, inquiry and reservation HTTP flows preserve ownership, privacy a
       { status: 'CONVERTED' },
       400,
     );
-    await route(admin, 'PATCH', inquiryPath + '/status', {
+    const edited = await route(admin, 'PATCH', inquiryPath, {
+      expectedUpdatedAt: inquiry.updatedAt,
       status: 'CONTACTED',
+      notes: 'Called customer',
     });
+    assert.equal(edited.inquiry.status, 'CONTACTED');
+    assert.equal(edited.inquiry.notes, 'Called customer');
+    await route(admin, 'PATCH', inquiryPath, {
+      expectedUpdatedAt: '2000-01-01T00:00:00.000Z',
+      notes: 'Stale edit',
+    }, 409);
+    await route(admin, 'PATCH', inquiryPath, { status: 'NEW' }, 409);
+    await route(admin, 'PATCH', inquiryPath, { status: 'CONVERTED' }, 400);
     await route(admin, 'PATCH', inquiryPath + '/status', {
       status: 'NEGOTIATING',
     });
@@ -421,7 +431,16 @@ test('customer, inquiry and reservation HTTP flows preserve ownership, privacy a
       followUps.inquiries[0].nextFollowUpAt,
       '2032-04-20T04:15:00.000Z',
     );
+    const queue = (name) => route(admin, 'GET', '/admin/inquiries?packageId=' + trek.id + '&queue=' + name);
+    const includesInquiry = (page) => page.inquiries.some(({ id }) => id === inquiry.id);
+    assert.ok(includesInquiry(await queue('open')));
+    await route(admin, 'PATCH', inquiryPath, { nextFollowUpAt: new Date(Date.now() + 3600000).toISOString() });
+    assert.ok(includesInquiry(await queue('scheduled')));
+    await route(admin, 'PATCH', inquiryPath, { nextFollowUpAt: new Date(Date.now() - 3600000).toISOString() });
+    assert.ok(includesInquiry(await queue('overdue')));
+    assert.ok(!includesInquiry(await queue('scheduled')));
     await route(admin, 'PATCH', inquiryPath + '/status', { status: 'CLOSED' });
+    assert.ok(!includesInquiry(await queue('open')));
     assert.equal(
       (await route(admin, 'GET', inquiryPath)).inquiry.nextFollowUpAt,
       null,
@@ -662,7 +681,11 @@ test('customer, inquiry and reservation HTTP flows preserve ownership, privacy a
       201,
     );
     await route(admin, 'PATCH', pendingPath, { groupSize: 1 }, 409);
-    const confirmed = (await route(admin, 'POST', pendingPath + '/confirm', {}))
+    await route(admin, 'POST', pendingPath + '/confirm', {
+      expectedUpdatedAt: '2000-01-01T00:00:00.000Z',
+    }, 409);
+    const latest = (await route(admin, 'GET', pendingPath)).booking;
+    const confirmed = (await route(admin, 'POST', pendingPath + '/confirm', {expectedUpdatedAt: latest.updatedAt}))
       .booking;
     assert.equal(confirmed.status, 'CONFIRMED');
     assert.ok(confirmed.confirmedAt);
