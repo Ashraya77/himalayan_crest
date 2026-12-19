@@ -1,0 +1,97 @@
+// Domain: workforce - Field staff roster; optionally linked to a login user.
+// Generated from the live MariaDB catalog + Prisma schema + migrations (documentation only).
+// Import at https://dbdiagram.io (Import > From DBML).
+
+Project himalayan_crest {
+  database_type: 'MariaDB'
+  Note: 'MariaDB 10.11 (mariadb:10.11). Managed with Prisma migrations. All FKs are RESTRICT on delete; _prisma_migrations is omitted.'
+}
+
+Enum "StaffType" {
+  "GUIDE"
+  "ASSISTANT_GUIDE"
+  "PORTER"
+  "OTHER"
+}
+
+Enum "EmploymentType" {
+  "PERMANENT"
+  "FREELANCE"
+  "SEASONAL"
+}
+
+Table "staff_members" {
+  "id" char(36) [pk, not null]
+  "user_id" char(36) [null]
+  "full_name" varchar(200) [not null]
+  "phone" varchar(32) [not null]
+  "email" varchar(254) [null]
+  "photo_url" varchar(2048) [null]
+  "type" "StaffType" [not null]
+  "employment_type" "EmploymentType" [not null]
+  "license_number" varchar(100) [null]
+  "license_expires_at" date [null]
+  "languages" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "expertise" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "years_of_experience" int(11) [null]
+  "daily_rate" decimal(12,2) [null, note: 'Amount in NPR.']
+  "emergency_contact_name" varchar(200) [null]
+  "emergency_contact_phone" varchar(32) [null]
+  "is_active" tinyint(1) [not null, default: 1]
+  "notes" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("employment_type", "is_active") [name: 'staff_members_employment_type_is_active_idx']
+    ("is_active", "full_name") [name: 'staff_members_is_active_full_name_idx']
+    ("type", "is_active") [name: 'staff_members_type_is_active_idx']
+    "user_id" [unique, name: 'staff_members_user_id_key']
+  }
+
+  Note: '''
+Guides, porters and other staff. user_id is optional and, when set, restricted to GUIDE or ASSISTANT_GUIDE by a CHECK.
+
+CHECK constraints (not representable in DBML):
+- staff_members_daily_rate_nonnegative: `daily_rate` >= 0
+- staff_members_experience_nonnegative: `years_of_experience` >= 0
+- staff_members_login_guide_type: `user_id` is null or `type` in ('GUIDE','ASSISTANT_GUIDE')
+'''
+}
+
+Table "staff_availability" {
+  "id" char(36) [pk, not null]
+  "staff_member_id" char(36) [not null]
+  "start_date" date [not null]
+  "end_date" date [not null]
+  "reason" varchar(500) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("staff_member_id", "start_date", "end_date") [name: 'staff_availability_staff_member_id_start_date_end_date_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- staff_availability_date_range: `end_date` >= `start_date`
+'''
+}
+
+Table "users" {
+  "id" char(36) [pk, not null]
+
+  Note: 'Stub: defined in another domain file. Only referenced columns shown.'
+}
+
+Ref "staff_availability_staff_member_id_fkey": "staff_availability"."staff_member_id" > "staff_members"."id" [delete: restrict, update: cascade]
+Ref "staff_members_user_id_fkey": "staff_members"."user_id" - "users"."id" [delete: restrict, update: restrict]
+
+TableGroup "workforce" {
+  "staff_members"
+  "staff_availability"
+}
+
+TableGroup "referenced_from_other_domains" {
+  "users"
+}

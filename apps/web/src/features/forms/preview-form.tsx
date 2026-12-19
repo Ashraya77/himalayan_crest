@@ -1,7 +1,8 @@
 'use client';
 
 import { useSyncExternalStore, type ReactNode } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import Link from 'next/link';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -87,6 +88,7 @@ export function PreviewForm(props: PreviewFormProps) {
         ? { kind: 'booking', name: '', email: '', trek: props.selectedTrek, travelers: '1' }
         : { kind: 'contact', name: '', email: '', message: '' },
   });
+  const trek = useWatch({ control, name: 'trek' });
   const messageError = 'message' in errors ? errors.message?.message : undefined;
   const trekError = 'trek' in errors ? errors.trek?.message : undefined;
   const travelerError = 'travelers' in errors ? errors.travelers?.message : undefined;
@@ -98,6 +100,14 @@ export function PreviewForm(props: PreviewFormProps) {
       className="mt-6 space-y-3"
       aria-describedby="preview-note"
     >
+      {booking && (
+        <Link
+          className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"
+          href={trek ? `/?trek=${encodeURIComponent(trek)}#trip-planning` : '/#trip-planning'}
+        >
+          {trek ? 'Inquire about this trek' : 'Start a trip inquiry'}
+        </Link>
+      )}
       <fieldset disabled={!ready} className="space-y-4">
         <FormField id="preview-name" label="Full name" error={errors.name?.message}>
           <Input

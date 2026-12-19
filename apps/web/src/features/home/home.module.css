@@ -1,0 +1,208 @@
+.planning {
+  background: var(--primary);
+  color: var(--cinema-snow);
+  scroll-margin-top: 5rem;
+  --line: rgb(255 255 255 / 54%);
+  --soft: #e2effb;
+}
+
+.plan {
+  display: grid;
+  grid-template-columns: 40% 54%;
+  gap: 6%;
+  padding-block: var(--cinema-section-space);
+  align-items: start;
+}
+
+.intro h2 {
+  max-width: 12ch;
+  font-size: clamp(3rem, 5vw, 5.5rem);
+  letter-spacing: -.055em;
+  line-height: 1.02;
+}
+
+.intro p, .success p {
+  margin-top: 1.4rem;
+  color: var(--soft);
+  font-size: var(--cinema-body-size);
+  line-height: 1.65;
+  max-width: 35ch;
+}
+
+.form, .success { min-width: 0; }
+.progress {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: .9rem;
+  font-size: .85rem;
+  font-weight: 650;
+  border-bottom: 2px solid rgb(255 255 255 / 28%);
+}
+
+.progress i {
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 2px;
+  background: white;
+  transform-origin: left;
+  transition: transform .28s var(--cinema-ease-out);
+}
+
+.panel { min-width: 0; margin-top: 1.65rem; }
+.plan h3 {
+  font-size: clamp(1.45rem, 2.1vw, 2.35rem);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  scroll-margin-block: 8rem 5rem;
+  outline: none;
+}
+.options, .fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin-top: 1.5rem;
+}
+.options label, .fields :is(input, select, textarea) {
+  border: 1px solid var(--line);
+  border-radius: var(--home-radius);
+  padding: .85rem 1rem;
+}
+.options label {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  min-height: 4.25rem;
+  cursor: pointer;
+  font-size: clamp(.95rem, 1.1vw, 1.08rem);
+  font-weight: 650;
+}
+.options small { margin-left: auto; white-space: nowrap; font-weight: 500; font-size: .8rem; }
+.options label:hover { border-color: white; }
+.options label:has(:checked) { background: white; color: var(--primary-hover); }
+.options input {
+  appearance: none;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+}
+.options input:checked { background: currentColor; box-shadow: inset 0 0 0 3px white; }
+
+.fields { gap: 1rem; }
+.fields label { font-size: .9rem; font-weight: 600; }
+.fields :is(input, select, textarea) {
+  display: block;
+  background: transparent;
+  font-size: 1rem;
+  font-weight: 500;
+  width: 100%;
+  min-width: 0;
+  min-height: 3.1rem;
+  margin-top: .4rem;
+  color-scheme: dark;
+  color: white;
+}
+.fields :is(input,textarea)::placeholder { color: var(--soft); }
+.fields option { background: white; color: var(--cinema-ink); }
+.fields textarea { resize: vertical; }
+.fields input:read-only { opacity: .65; }
+.fields [aria-invalid=true] { border-color: #ffd7b2; }
+.wide { grid-column: 1/-1; }
+.flexible { display: flex; align-items: center; gap: .7rem; min-height: 3rem; margin-top: .55rem; cursor: pointer; }
+.flexible input { width: 1.25rem; height: 1.25rem; accent-color: white; }
+.review {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  border-bottom: 1px solid var(--line);
+  padding-block: 1rem;
+}
+.review span { display: block; color: var(--soft); font-size: .9rem; margin-top: .25rem; }
+.hint, .error { display: block; margin-top: .9rem; font-size: .925rem; line-height: 1.55; color: var(--soft); }
+.error { color: #ffe0bc; font-weight: 650; }
+.fields .error { margin-top: .45rem; }
+.actions { display: flex; align-items: center; gap: .6rem; margin-top: 1.7rem; }
+.form button, .actions a, .success a {
+  display: inline-flex;
+  gap: .6rem;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  min-height: 44px;
+  font-weight: 650;
+}
+.form button:disabled { cursor: not-allowed; opacity: .8; }
+.review button, .actions a { font-size: .875rem; text-decoration: underline; text-underline-offset: .22rem; }
+.plan .primary {
+  background: white;
+  color: var(--primary-hover);
+  font-weight: 750;
+  border-radius: var(--home-radius);
+  min-height: 3.25rem;
+  padding-inline: clamp(1.15rem, 2.25vw, 2.5rem);
+  margin-left: auto;
+}
+.primary:hover { background: var(--cinema-glacier); }
+.plan svg { width: 1.2rem; height: 1.2rem; }
+.success .primary { margin-top: 2rem; }
+.plan :is(a, button, input, select, textarea):focus-visible, .options label:has(:focus-visible) {
+  outline: 2px solid white;
+  outline-offset: 4px;
+}
+.options input:focus-visible { outline: none; }
+.plan :is(input, select, textarea) { scroll-margin-block: 6rem; }
+
+@media (min-width: 901px) and (max-width: 1170px) {
+  .options label { flex-wrap: wrap; gap: .25rem .55rem; padding: .75rem; }
+  .options small { width: 100%; padding-left: 1.7rem; }
+}
+@media (max-width: 900px) {
+  .plan { grid-template-columns: 100%; gap: 2rem; padding-block: 2.5rem; }
+  .intro h2 { font-size: clamp(2.3rem, 8vw, 3.75rem); max-width: 18ch; text-wrap: balance; }
+  .intro p { margin-top: .9rem; max-width: 45ch; }
+}
+@media (max-width: 639px) {
+  .plan { padding-block: 2rem; gap: 1.6rem; }
+  .intro h2 { font-size: clamp(2rem, 8.8vw, 3rem); }
+  .intro p { line-height: 1.5; }
+  .panel { margin-top: 1.15rem; }
+  .options, .fields { grid-template-columns: 100%; margin-top: 1.1rem; }
+  .options { gap: .5rem; }
+  .options label { min-height: 3.15rem; padding: .75rem; }
+  .actions { margin-top: 1.2rem; }
+  .actions a { max-width: 9rem; }
+  .review button { flex-shrink: 0; font-size: .8rem; }
+  .actions .primary { width: 59%; padding-inline: .65rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel, .success { animation: enterStep .24s var(--cinema-ease-out); }
+}
+@keyframes enterStep {
+  from { opacity: .35; transform: translateY(6px); }
+}
+@media (scripting: none) { .form { display: none; } }
+
+.review span:empty { display: none; }
+.review button { min-height: 44px; cursor: pointer; font-weight: 650; }
+.intro .review { margin-top: 2rem; max-width: 26rem; border-block: 1px solid var(--line); }
+.plan:has(.success) { align-items: center; }
+@media (min-width: 901px) {
+  .panel .review { display: none; }
+  .panel { min-height: 16rem; }
+  .intro .review { align-items: start; flex-direction: column; gap: .25rem; padding-bottom: .4rem; }
+  .intro .review strong { font-size: 1.25rem; }
+}
+@media (max-width: 900px) {
+  .intro .review { display: none; }
+  .review { padding-block: .75rem; }
+  .panel h3 { text-wrap: balance; }
+}
+@media (max-width: 639px) {
+  .actions .primary { white-space: nowrap; }
+  .actions > :first-child:not(.primary) { flex: 0 1 38%; justify-content: start; }
+}

@@ -3,21 +3,16 @@ import 'server-only';
 import { articles } from '@/data/mock/articles';
 import { destinations } from '@/data/mock/destinations';
 import { treks } from '@/data/mock/treks';
+import { matchesCatalogFilters, type CatalogFilters } from '@/features/treks/catalog-filters';
 
-export async function listTreks({
-  query = '',
-  destinationSlug,
-}: {
-  query?: string;
-  destinationSlug?: string;
-} = {}) {
+export async function listTreks({ query = '', ...filters }: CatalogFilters = {}) {
   const search = query.trim().toLowerCase();
 
   return treks.filter((trek) => {
     const destination = destinations.find((item) => item.slug === trek.destinationSlug);
     const searchableText = `${trek.title} ${trek.description} ${destination?.name ?? ''}`;
     return (
-      (!destinationSlug || trek.destinationSlug === destinationSlug) &&
+      matchesCatalogFilters(trek, filters) &&
       searchableText.toLowerCase().includes(search)
     );
   });

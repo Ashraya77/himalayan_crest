@@ -1,0 +1,236 @@
+// Domain: operations - Trip checklist tasks, permits, field updates and incidents.
+// Generated from the live MariaDB catalog + Prisma schema + migrations (documentation only).
+// Import at https://dbdiagram.io (Import > From DBML).
+
+Project himalayan_crest {
+  database_type: 'MariaDB'
+  Note: 'MariaDB 10.11 (mariadb:10.11). Managed with Prisma migrations. All FKs are RESTRICT on delete; _prisma_migrations is omitted.'
+}
+
+Enum "TripTaskCategory" {
+  "DOCUMENTATION"
+  "PERMITS"
+  "ACCOMMODATION"
+  "TRANSPORTATION"
+  "EQUIPMENT"
+  "FINANCE"
+  "BRIEFING"
+  "SAFETY"
+  "OTHER"
+}
+
+Enum "TripTaskStatus" {
+  "PENDING"
+  "COMPLETED"
+  "NOT_APPLICABLE"
+}
+
+Enum "PermitStatus" {
+  "REQUIRED"
+  "PROCESSING"
+  "ISSUED"
+  "EXPIRED"
+  "CANCELLED"
+  "NOT_REQUIRED"
+}
+
+Enum "TripUpdateStatus" {
+  "ON_TRACK"
+  "DELAYED"
+  "ROUTE_CHANGED"
+  "COMPLETED"
+  "OTHER"
+}
+
+Enum "IncidentCategory" {
+  "MEDICAL"
+  "INJURY"
+  "WEATHER"
+  "TRANSPORTATION"
+  "EQUIPMENT"
+  "MISSING_PERSON"
+  "ROUTE_DISRUPTION"
+  "OTHER"
+}
+
+Enum "IncidentSeverity" {
+  "LOW"
+  "MEDIUM"
+  "HIGH"
+  "CRITICAL"
+}
+
+Enum "IncidentStatus" {
+  "OPEN"
+  "RESOLVED"
+}
+
+Table "trip_tasks" {
+  "id" char(36) [pk, not null]
+  "trip_id" char(36) [not null]
+  "template_key" varchar(40) [null]
+  "title" varchar(200) [not null]
+  "description" text [null]
+  "category" "TripTaskCategory" [not null]
+  "status" "TripTaskStatus" [not null, default: 'PENDING']
+  "is_required" tinyint(1) [not null, default: 1]
+  "assigned_staff_assignment_id" char(36) [null]
+  "due_date" date [null]
+  "completed_at" datetime(3) [null]
+  "completed_by_id" char(36) [null]
+  "not_applicable_reason" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("assigned_staff_assignment_id", "status") [name: 'trip_tasks_assigned_staff_assignment_id_status_idx']
+    "completed_by_id" [name: 'trip_tasks_completed_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("trip_id", "status", "is_required") [name: 'trip_tasks_trip_id_status_is_required_idx']
+    ("trip_id", "template_key") [unique, name: 'trip_tasks_trip_id_template_key_key']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- trip_tasks_completion_check: `status` = 'COMPLETED' = (`completed_at` is not null) and `completed_at` is null = (`completed_by_id` is null)
+- trip_tasks_not_applicable_check: `status` = 'NOT_APPLICABLE' = (`not_applicable_reason` is not null) and (`not_applicable_reason` is null or char_length(trim(`not_applicable_reason`)) > 0)
+'''
+}
+
+Table "permits" {
+  "id" char(36) [pk, not null]
+  "trip_id" char(36) [not null]
+  "traveler_id" char(36) [null]
+  "name" varchar(200) [not null]
+  "permit_number" varchar(100) [null]
+  "issuing_authority" varchar(200) [null]
+  "status" "PermitStatus" [not null, default: 'REQUIRED']
+  "issued_at" date [null]
+  "valid_from" date [null]
+  "valid_until" date [null]
+  "document_reference" varchar(500) [null]
+  "notes" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    "traveler_id" [name: 'permits_traveler_id_idx']
+    ("trip_id", "status", "valid_until") [name: 'permits_trip_id_status_valid_until_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- permits_date_range_check: (`valid_from` is null or `valid_until` is null or `valid_from` <= `valid_until`) and (`issued_at` is null or `valid_until` is null or `issued_at` <= `valid_until`)
+- permits_issued_details_check: `status` <> 'ISSUED' or `permit_number` is not null and char_length(trim(`permit_number`)) > 0 and `issuing_authority` is not null and char_length(trim(`issuing_authority`)) > 0 and `issued_at` is not null and `valid_from` is not null and `valid_until` is not null
+'''
+}
+
+Table "trip_updates" {
+  "id" char(36) [pk, not null]
+  "trip_id" char(36) [not null]
+  "staff_assignment_id" char(36) [not null]
+  "corrects_update_id" char(36) [null]
+  "day_number" int(11) [null]
+  "location" varchar(200) [null]
+  "title" varchar(200) [not null]
+  "message" text [not null]
+  "status" "TripUpdateStatus" [not null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    "corrects_update_id" [name: 'trip_updates_corrects_update_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("staff_assignment_id", "created_at") [name: 'trip_updates_staff_assignment_id_created_at_idx']
+    ("trip_id", "created_at") [name: 'trip_updates_trip_id_created_at_idx']
+  }
+
+  Note: '''
+Field updates; corrects_update_id self-reference forms a correction chain.
+
+CHECK constraints (not representable in DBML):
+- trip_updates_correction_check: `corrects_update_id` is null or `corrects_update_id` <> `id`
+- trip_updates_day_number_check: `day_number` is null or `day_number` > 0
+'''
+}
+
+Table "trip_incidents" {
+  "id" char(36) [pk, not null]
+  "trip_id" char(36) [not null]
+  "staff_assignment_id" char(36) [null]
+  "reported_by_id" char(36) [not null]
+  "category" "IncidentCategory" [not null]
+  "severity" "IncidentSeverity" [not null]
+  "title" varchar(200) [not null]
+  "description" text [not null]
+  "location" varchar(200) [null]
+  "occurred_at" datetime(3) [not null]
+  "status" "IncidentStatus" [not null, default: 'OPEN']
+  "resolution_notes" text [null]
+  "resolved_at" datetime(3) [null]
+  "resolved_by_id" char(36) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("reported_by_id", "occurred_at") [name: 'trip_incidents_reported_by_id_occurred_at_idx']
+    "resolved_by_id" [name: 'trip_incidents_resolved_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    "staff_assignment_id" [name: 'trip_incidents_staff_assignment_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("status", "severity", "category", "occurred_at") [name: 'trip_incidents_status_severity_category_occurred_at_idx']
+    ("trip_id", "status", "severity", "occurred_at") [name: 'trip_incidents_trip_id_status_severity_occurred_at_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- trip_incidents_resolution_check: `status` = 'RESOLVED' = (`resolved_at` is not null) and `resolved_at` is null = (`resolved_by_id` is null) and `resolved_at` is null = (`resolution_notes` is null) and (`resolved_at` is null or `resolved_at` >= `occurred_at`)
+'''
+}
+
+Table "travelers" {
+  "id" char(36) [pk, not null]
+
+  Note: 'Stub: defined in another domain file. Only referenced columns shown.'
+}
+
+Table "trips" {
+  "id" char(36) [pk, not null]
+
+  Note: 'Stub: defined in another domain file. Only referenced columns shown.'
+}
+
+Table "users" {
+  "id" char(36) [pk, not null]
+
+  Note: 'Stub: defined in another domain file. Only referenced columns shown.'
+}
+
+Table "staff_assignments" {
+  "id" char(36) [pk, not null]
+
+  Note: 'Stub: defined in another domain file. Only referenced columns shown.'
+}
+
+Ref "permits_traveler_id_fkey": "permits"."traveler_id" > "travelers"."id" [delete: restrict, update: restrict]
+Ref "permits_trip_id_fkey": "permits"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+Ref "trip_incidents_reported_by_id_fkey": "trip_incidents"."reported_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "trip_incidents_resolved_by_id_fkey": "trip_incidents"."resolved_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "trip_incidents_staff_assignment_id_fkey": "trip_incidents"."staff_assignment_id" > "staff_assignments"."id" [delete: restrict, update: restrict]
+Ref "trip_incidents_trip_id_fkey": "trip_incidents"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+Ref "trip_tasks_assigned_staff_assignment_id_fkey": "trip_tasks"."assigned_staff_assignment_id" > "staff_assignments"."id" [delete: restrict, update: restrict]
+Ref "trip_tasks_completed_by_id_fkey": "trip_tasks"."completed_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "trip_tasks_trip_id_fkey": "trip_tasks"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+Ref "trip_updates_corrects_update_id_fkey": "trip_updates"."corrects_update_id" > "trip_updates"."id" [delete: restrict, update: restrict]
+Ref "trip_updates_staff_assignment_id_fkey": "trip_updates"."staff_assignment_id" > "staff_assignments"."id" [delete: restrict, update: restrict]
+Ref "trip_updates_trip_id_fkey": "trip_updates"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+
+TableGroup "operations" {
+  "trip_tasks"
+  "permits"
+  "trip_updates"
+  "trip_incidents"
+}
+
+TableGroup "referenced_from_other_domains" {
+  "travelers"
+  "trips"
+  "users"
+  "staff_assignments"
+}

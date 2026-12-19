@@ -1,14 +1,16 @@
 import type { Metadata } from 'next';
+import { createPageMetadata } from '@/lib/seo/metadata';
 import Link from 'next/link';
 import { Container } from '@/components/shared/container';
 import { PageHeader } from '@/components/shared/page-header';
 import { SectionHeading } from '@/components/shared/section-heading';
 import { Button } from '@/components/ui/button';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: 'About',
   description: 'Learn what you can explore and compare in the Himalayan Crest trekking preview.',
-};
+  path: '/about',
+});
 
 export default function AboutPage() {
   return (

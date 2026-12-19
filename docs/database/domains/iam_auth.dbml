@@ -1,0 +1,200 @@
+// Domain: iam_auth - Better Auth tables (users, sessions, accounts, verifications, two_factor, auth_rate_limits) plus account_audit.
+// Generated from the live MariaDB catalog + Prisma schema + migrations (documentation only).
+// Import at https://dbdiagram.io (Import > From DBML).
+
+Project himalayan_crest {
+  database_type: 'MariaDB'
+  Note: 'MariaDB 10.11 (mariadb:10.11). Managed with Prisma migrations. All FKs are RESTRICT on delete; _prisma_migrations is omitted.'
+}
+
+Enum "UserRole" {
+  "super_admin"
+  "admin"
+  "guide"
+}
+
+Enum "AccountAuditAction" {
+  "SUPER_ADMIN_BOOTSTRAPPED"
+  "ACCOUNT_CREATED"
+  "ACCOUNT_UPDATED"
+  "PASSWORD_RESET"
+  "ACCOUNT_DEACTIVATED"
+  "SESSIONS_REVOKED"
+  "PASSWORD_CHANGED"
+  "TWO_FACTOR_ENROLLED"
+  "BACKUP_CODES_REGENERATED"
+  "SUPER_ADMIN_RECOVERED"
+  "ROLE_CHANGED"
+  "BUSINESS_OPERATION"
+}
+
+Table "users" {
+  "id" char(36) [pk, not null]
+  "full_name" varchar(200) [not null]
+  "email" varchar(254) [not null, note: 'Provisioning normalizes email before saving.']
+  "email_verified" tinyint(1) [not null, default: 0]
+  "phone" varchar(191) [null]
+  "image" varchar(191) [null]
+  "role" "UserRole" [not null]
+  "is_active" tinyint(1) [not null, default: 1]
+  "must_change_password" tinyint(1) [not null, default: 0]
+  "sessions_valid_after" datetime(3) [not null, default: `current_timestamp(3)`, note: 'Sessions authenticated before this instant are invalid. A trigger bumps it on role change.']
+  "super_admin_slot" tinyint(4) [null, note: 'STORED GENERATED: case when `role` = super_admin then 1 else NULL end Generated column: 1 when role = super_admin else NULL; UNIQUE index allows at most one super_admin.']
+  "banned" tinyint(1) [not null, default: 0]
+  "ban_reason" text [null]
+  "ban_expires" datetime(3) [null]
+  "two_factor_enabled" tinyint(1) [not null, default: 0]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    "email" [unique, name: 'users_email_key']
+    "super_admin_slot" [unique, name: 'users_super_admin_slot_key']
+  }
+
+  Note: '''
+Single identity table for all login accounts (roles: super_admin, admin, guide). Referenced by many audit columns across finance, operations and content.
+
+TRIGGERS (not representable in DBML):
+- users_audit_role_change: AFTER UPDATE
+- users_cut_off_sessions_on_role_change: BEFORE UPDATE
+'''
+}
+
+Table "sessions" {
+  "id" char(36) [pk, not null]
+  "user_id" char(36) [not null]
+  "token" char(64) [not null, note: 'Stores a hash of the session token (64 chars), not the raw token.']
+  "expires_at" datetime(3) [not null]
+  "second_factor_verified" tinyint(1) [not null, default: 0]
+  "authentication_started_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "revoked_at" datetime(3) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "ip_address" varchar(191) [null]
+  "user_agent" text [null]
+  "impersonated_by" char(36) [null, note: 'Better Auth admin-plugin field. NO foreign key in the database.']
+
+  indexes {
+    "expires_at" [name: 'sessions_expires_at_idx']
+    "token" [unique, name: 'sessions_token_key']
+    "user_id" [name: 'sessions_user_id_idx']
+  }
+
+  Note: '''
+Auth sessions. Revocable via revoked_at.
+'''
+}
+
+Table "accounts" {
+  "id" char(36) [pk, not null]
+  "user_id" char(36) [not null]
+  "account_id" varchar(191) [not null]
+  "provider_id" varchar(191) [not null]
+  "password" text [null]
+  "access_token" text [null]
+  "refresh_token" text [null]
+  "id_token" text [null]
+  "access_token_expires_at" datetime(3) [null]
+  "refresh_token_expires_at" datetime(3) [null]
+  "scope" varchar(191) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("provider_id", "account_id") [unique, name: 'accounts_provider_id_account_id_key']
+    "user_id" [name: 'accounts_user_id_idx']
+  }
+
+  Note: '''
+Better Auth credential/provider accounts (password hash stored here).
+'''
+}
+
+Table "verifications" {
+  "id" char(36) [pk, not null]
+  "identifier" varchar(191) [not null]
+  "value" text [not null]
+  "expires_at" datetime(3) [not null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    "identifier" [name: 'verifications_identifier_idx']
+  }
+}
+
+Table "two_factor" {
+  "id" char(36) [pk, not null]
+  "user_id" char(36) [not null]
+  "secret" text [not null]
+  "backup_codes" text [not null]
+  "verified" tinyint(1) [not null, default: 0]
+  "failed_verification_count" int(11) [not null, default: 0]
+  "locked_until" datetime(3) [null]
+
+  indexes {
+    "user_id" [unique, name: 'two_factor_user_id_key']
+  }
+
+  Note: '''
+TOTP secrets and backup codes. One row per user.
+'''
+}
+
+Table "account_audit" {
+  "id" char(36) [pk, not null]
+  "actor_id" char(36) [null]
+  "target_id" char(36) [null, note: 'Nullable since migration 20261209000009 (business operations have no target user).']
+  "action" "AccountAuditAction" [not null]
+  "role" "UserRole" [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "previous_role" "UserRole" [null]
+  "operation" varchar(64) [null]
+  "resource_id" char(36) [null, note: 'Polymorphic id paired with resource_type. NO foreign key in the database.']
+  "resource_type" varchar(40) [null]
+
+  indexes {
+    ("action", "created_at", "id") [name: 'account_audit_action_created_at_id_idx']
+    ("actor_id", "created_at") [name: 'account_audit_actor_id_created_at_idx']
+    ("target_id", "created_at") [name: 'account_audit_target_id_created_at_idx']
+  }
+
+  Note: '''
+Account and business-operation audit log. Written by app and by DB trigger users_audit_role_change.
+
+CHECK constraints (not representable in DBML):
+- account_audit_scope_check: `action` = 'BUSINESS_OPERATION' and `role` is null and `operation` is not null and `resource_type` is not null and `resource_id` is not null or `action` <> 'BUSINESS_OPERATION' and `role` is not null and `operation` is null and `resource_type` is null and `resource_id` is null
+'''
+}
+
+Table "auth_rate_limits" {
+  "id" char(36) [pk, not null]
+  "key" varchar(191) [not null]
+  "count" int(11) [not null]
+  "last_request" bigint(20) [not null]
+
+  indexes {
+    "key" [unique, name: 'auth_rate_limits_key_key']
+  }
+
+  Note: '''
+Better Auth database rate-limit storage.
+'''
+}
+
+Ref "accounts_user_id_fkey": "accounts"."user_id" > "users"."id" [delete: restrict, update: cascade]
+Ref "account_audit_actor_id_fkey": "account_audit"."actor_id" > "users"."id" [delete: restrict, update: cascade]
+Ref "account_audit_target_id_fkey": "account_audit"."target_id" > "users"."id" [delete: restrict, update: cascade]
+Ref "sessions_user_id_fkey": "sessions"."user_id" > "users"."id" [delete: restrict, update: cascade]
+Ref "two_factor_user_id_fkey": "two_factor"."user_id" - "users"."id" [delete: restrict, update: cascade]
+
+TableGroup "iam_auth" {
+  "users"
+  "sessions"
+  "accounts"
+  "verifications"
+  "two_factor"
+  "account_audit"
+  "auth_rate_limits"
+}

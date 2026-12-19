@@ -7,6 +7,7 @@ import { SectionHeading } from '@/components/shared/section-heading';
 import { Button } from '@/components/ui/button';
 import { TrekItinerary } from '@/features/treks/trek-itinerary';
 import { getTrek, listTreks } from '@/lib/api/content';
+import { createPageMetadata } from '@/lib/seo/metadata';
 
 export async function generateStaticParams() {
   const treks = await listTreks();
@@ -17,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<'/treks/[slug]'>): 
   const trek = await getTrek((await params).slug);
   if (!trek) notFound();
 
-  return { title: trek.title, description: trek.description };
+  return createPageMetadata({ title: trek.title, description: trek.description, path: `/treks/${trek.slug}` });
 }
 
 export default async function TrekPage({ params }: PageProps<'/treks/[slug]'>) {
@@ -83,13 +84,19 @@ export default async function TrekPage({ params }: PageProps<'/treks/[slug]'>) {
           </section>
         </div>
         <aside className="rounded-xl border border-border bg-card p-5">
-          <h2 className="font-serif text-2xl">Pricing and availability</h2>
-          <p className="mt-3 font-semibold">
-            Sample price · ${trek.samplePriceUsd.toLocaleString('en-US')} USD per person
-          </p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Sample availability · {trek.sampleAvailability}
-          </p>
+          <h2 className="font-semibold tracking-tight text-2xl">
+            {trek.samplePriceUsd != null || trek.sampleAvailability ? 'Pricing and availability' : 'Plan your trek'}
+          </h2>
+          {trek.samplePriceUsd != null && (
+            <p className="mt-3 font-semibold">
+              Sample price · ${trek.samplePriceUsd.toLocaleString('en-US')} USD per person
+            </p>
+          )}
+          {trek.sampleAvailability && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Sample availability · {trek.sampleAvailability}
+            </p>
+          )}
           <Button asChild className="mt-5">
             <Link href={{ pathname: '/booking', query: { trek: trek.slug } }}>
               Open reservation form

@@ -1,0 +1,178 @@
+// Domain: content - Media library, blog, testimonials, FAQs, business profile.
+// Generated from the live MariaDB catalog + Prisma schema + migrations (documentation only).
+// Import at https://dbdiagram.io (Import > From DBML).
+
+Project himalayan_crest {
+  database_type: 'MariaDB'
+  Note: 'MariaDB 10.11 (mariadb:10.11). Managed with Prisma migrations. All FKs are RESTRICT on delete; _prisma_migrations is omitted.'
+}
+
+Enum "PublicationStatus" {
+  "DRAFT"
+  "PUBLISHED"
+  "ARCHIVED"
+}
+
+Table "media" {
+  "id" char(36) [pk, not null]
+  "original_filename" varchar(255) [not null]
+  "storage_key" varchar(50) [not null]
+  "mime_type" varchar(40) [not null]
+  "size_bytes" int(11) [not null]
+  "width" int(11) [null]
+  "height" int(11) [null]
+  "alt_text" varchar(250) [null]
+  "caption" varchar(500) [null]
+  "uploaded_by_id" char(36) [not null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("created_at", "id") [name: 'media_created_at_id_idx']
+    "storage_key" [unique, name: 'media_storage_key_key']
+    "uploaded_by_id" [name: 'media_uploaded_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+  }
+
+  Note: '''
+Uploaded image library, referenced by destinations, packages, package images, blog posts and testimonials.
+
+CHECK constraints (not representable in DBML):
+- media_dimensions_check: `width` is null and `height` is null or `width` is not null and `height` is not null and `width` > 0 and `height` > 0
+- media_mime_check: `mime_type` in ('image/jpeg','image/png','image/webp')
+- media_size_check: `size_bytes` > 0
+'''
+}
+
+Table "blog_posts" {
+  "id" char(36) [pk, not null]
+  "title" varchar(200) [not null]
+  "slug" varchar(180) [not null]
+  "excerpt" varchar(500) [not null]
+  "content" longtext [not null]
+  "cover_media_id" char(36) [null]
+  "author_name" varchar(200) [null]
+  "tags" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "status" "PublicationStatus" [not null, default: 'DRAFT']
+  "is_featured" tinyint(1) [not null, default: 0]
+  "meta_title" varchar(200) [null]
+  "meta_description" varchar(500) [null]
+  "published_at" datetime(3) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    "cover_media_id" [name: 'blog_posts_cover_media_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    "slug" [unique, name: 'blog_posts_slug_key']
+    ("status", "is_featured", "published_at") [name: 'blog_posts_status_is_featured_published_at_idx']
+    ("status", "published_at") [name: 'blog_posts_status_published_at_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- blog_posts_publication_check: `status` = 'PUBLISHED' = (`published_at` is not null)
+'''
+}
+
+Table "testimonials" {
+  "id" char(36) [pk, not null]
+  "customer_name" varchar(200) [not null]
+  "country" char(2) [null]
+  "package_id" char(36) [null]
+  "media_id" char(36) [null]
+  "rating" int(11) [not null]
+  "review" text [not null]
+  "source" varchar(200) [null]
+  "source_url" varchar(2048) [null]
+  "is_published" tinyint(1) [not null, default: 0]
+  "is_featured" tinyint(1) [not null, default: 0]
+  "sort_order" int(11) [not null, default: 0]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("is_published", "sort_order") [name: 'testimonials_is_published_sort_order_idx']
+    "media_id" [name: 'testimonials_media_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("package_id", "is_published", "sort_order") [name: 'testimonials_package_id_is_published_sort_order_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- testimonials_order_check: `sort_order` >= 0
+- testimonials_rating_check: `rating` between 1 and 5
+'''
+}
+
+Table "faqs" {
+  "id" char(36) [pk, not null]
+  "package_id" char(36) [null]
+  "question" varchar(300) [not null]
+  "answer" text [not null]
+  "category" varchar(100) [null]
+  "sort_order" int(11) [not null, default: 0]
+  "is_active" tinyint(1) [not null, default: 0]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("package_id", "is_active", "sort_order") [name: 'faqs_package_id_is_active_sort_order_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- faqs_order_check: `sort_order` >= 0
+'''
+}
+
+Table "business_profile" {
+  "id" int(11) [pk, not null, note: 'Singleton row: CHECK id = 1.']
+  "name" varchar(200) [not null]
+  "description" varchar(500) [null]
+  "email" varchar(254) [null]
+  "phones" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "whatsapp" varchar(32) [null]
+  "address" varchar(500) [null]
+  "social_links" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "latitude" decimal(9,6) [null]
+  "longitude" decimal(9,6) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  Note: '''
+Singleton company profile.
+
+CHECK constraints (not representable in DBML):
+- business_profile_coordinates_check: `latitude` is null and `longitude` is null or `latitude` is not null and `longitude` is not null and `latitude` between -90 and 90 and `longitude` between -180 and 180
+- business_profile_singleton_check: `id` = 1
+'''
+}
+
+Table "trek_packages" {
+  "id" char(36) [pk, not null]
+
+  Note: 'Stub: defined in another domain file. Only referenced columns shown.'
+}
+
+Table "users" {
+  "id" char(36) [pk, not null]
+
+  Note: 'Stub: defined in another domain file. Only referenced columns shown.'
+}
+
+Ref "blog_posts_cover_media_id_fkey": "blog_posts"."cover_media_id" > "media"."id" [delete: restrict, update: restrict]
+Ref "faqs_package_id_fkey": "faqs"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+Ref "media_uploaded_by_id_fkey": "media"."uploaded_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "testimonials_media_id_fkey": "testimonials"."media_id" > "media"."id" [delete: restrict, update: restrict]
+Ref "testimonials_package_id_fkey": "testimonials"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+
+TableGroup "content" {
+  "media"
+  "blog_posts"
+  "testimonials"
+  "faqs"
+  "business_profile"
+}
+
+TableGroup "referenced_from_other_domains" {
+  "trek_packages"
+  "users"
+}

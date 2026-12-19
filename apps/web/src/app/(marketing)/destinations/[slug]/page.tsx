@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/shared/page-header';
 import { SectionHeading } from '@/components/shared/section-heading';
 import { TrekCard } from '@/components/shared/trek-card';
 import { getDestination, listDestinations, listTreks } from '@/lib/api/content';
+import { createPageMetadata } from '@/lib/seo/metadata';
 
 export async function generateStaticParams() {
   const destinations = await listDestinations();
@@ -17,7 +18,7 @@ export async function generateMetadata({
   const destination = await getDestination((await params).slug);
   if (!destination) notFound();
 
-  return { title: destination.name, description: destination.description };
+  return createPageMetadata({ title: destination.name, description: destination.description, path: `/destinations/${destination.slug}` });
 }
 
 export default async function DestinationPage({ params }: PageProps<'/destinations/[slug]'>) {

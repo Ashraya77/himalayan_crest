@@ -11,10 +11,10 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="border-b border-border bg-secondary py-10 sm:py-14">
+    <header className="border-b border-border bg-muted py-14 sm:py-20 lg:py-24">
       <Container>
-        <h1 className="max-w-4xl font-serif text-4xl leading-tight sm:text-5xl">{title}</h1>
-        <p className="mt-3 max-w-2xl text-lg text-muted-foreground">{description}</p>
+        <h1 className="text-heading-1 max-w-4xl">{title}</h1>
+        <p className="text-body-lg mt-5 max-w-2xl text-muted-foreground">{description}</p>
         {children}
       </Container>
     </header>

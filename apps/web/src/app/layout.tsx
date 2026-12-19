@@ -1,20 +1,25 @@
 import type { Metadata } from 'next';
-import { siteConfig } from '@/config/site';
 import './globals.css';
-import { Geist } from 'next/font/google';
-import { cn } from '@/lib/utils';
+import localFont from 'next/font/local';
+import { createRootMetadata } from '@/lib/seo/metadata';
+import { JsonLd, organizationSchema } from '@/lib/seo/structured-data';
 
-const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
+const manrope = localFont({
+  src: '../assets/fonts/manrope-latin.woff2',
+  weight: '200 800',
+  variable: '--font-manrope',
+  display: 'swap',
+});
 
-export const metadata: Metadata = {
-  title: { default: siteConfig.name, template: `%s | ${siteConfig.name}` },
-  description: siteConfig.description,
-};
+export const metadata: Metadata = createRootMetadata();
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={cn('font-sans', geist.variable)}>
-      <body>{children}</body>
+    <html lang="en" className={manrope.variable}>
+      <body>
+        <JsonLd data={organizationSchema()} />
+        {children}
+      </body>
     </html>
   );
 }

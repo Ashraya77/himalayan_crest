@@ -1,0 +1,127 @@
+// Domain: trips - Operational trips (departures) and staff assignments.
+// Generated from the live MariaDB catalog + Prisma schema + migrations (documentation only).
+// Import at https://dbdiagram.io (Import > From DBML).
+
+Project himalayan_crest {
+  database_type: 'MariaDB'
+  Note: 'MariaDB 10.11 (mariadb:10.11). Managed with Prisma migrations. All FKs are RESTRICT on delete; _prisma_migrations is omitted.'
+}
+
+Enum "TripType" {
+  "PRIVATE"
+  "GROUP"
+}
+
+Enum "TripStatus" {
+  "PLANNED"
+  "CONFIRMED"
+  "IN_PROGRESS"
+  "COMPLETED"
+  "CANCELLED"
+}
+
+Enum "AssignmentRole" {
+  "LEAD_GUIDE"
+  "ASSISTANT_GUIDE"
+  "PORTER"
+  "OTHER"
+}
+
+Enum "AssignmentStatus" {
+  "ASSIGNED"
+  "ACCEPTED"
+  "COMPLETED"
+  "CANCELLED"
+}
+
+Table "trips" {
+  "id" char(36) [pk, not null]
+  "reference" varchar(32) [not null]
+  "package_id" char(36) [not null]
+  "title" varchar(200) [not null]
+  "type" "TripType" [not null]
+  "start_date" date [not null]
+  "end_date" date [not null]
+  "capacity" int(11) [not null]
+  "status" "TripStatus" [not null, default: 'PLANNED']
+  "itinerary_snapshot" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK JSON array copied from the package itinerary; length must equal trip days.']
+  "notes" text [null]
+  "started_at" datetime(3) [null]
+  "completed_at" datetime(3) [null]
+  "cancelled_at" datetime(3) [null]
+  "cancellation_reason" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("package_id", "start_date") [name: 'trips_package_id_start_date_idx']
+    "reference" [unique, name: 'trips_reference_key']
+    ("start_date", "end_date") [name: 'trips_start_date_end_date_idx']
+    ("status", "start_date") [name: 'trips_status_start_date_idx']
+    ("type", "start_date") [name: 'trips_type_start_date_idx']
+  }
+
+  Note: '''
+A scheduled departure of a package; many bookings may share one trip.
+
+CHECK constraints (not representable in DBML):
+- trips_capacity_check: `capacity` > 0
+- trips_date_range_check: `start_date` <= `end_date`
+- trips_itinerary_duration_check: json_type(`itinerary_snapshot`) = 'ARRAY' and json_length(`itinerary_snapshot`) = to_days(`end_date`) - to_days(`start_date`) + 1
+'''
+}
+
+Table "staff_assignments" {
+  "id" char(36) [pk, not null]
+  "trip_id" char(36) [not null]
+  "staff_member_id" char(36) [not null]
+  "role" "AssignmentRole" [not null]
+  "start_date" date [not null]
+  "end_date" date [not null]
+  "daily_rate" decimal(12,2) [not null, note: 'Amount in NPR.']
+  "payable_days" int(11) [not null]
+  "allowance" decimal(12,2) [not null, default: 0.00, note: 'Amount in NPR.']
+  "status" "AssignmentStatus" [not null, default: 'ASSIGNED']
+  "notes" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("staff_member_id", "status", "start_date", "end_date") [name: 'staff_assignments_staff_member_id_status_start_date_end_date_idx']
+    ("trip_id", "status", "role") [name: 'staff_assignments_trip_id_status_role_idx']
+  }
+
+  Note: '''
+Junction-like entity: staff_members <-> trips with role, dates and pay. No unique constraint on (trip, staff).
+
+CHECK constraints (not representable in DBML):
+- staff_assignments_compensation_check: `daily_rate` >= 0 and `allowance` >= 0 and `payable_days` > 0
+- staff_assignments_date_range_check: `start_date` <= `end_date`
+'''
+}
+
+Table "staff_members" {
+  "id" char(36) [pk, not null]
+
+  Note: 'Stub: defined in another domain file. Only referenced columns shown.'
+}
+
+Table "trek_packages" {
+  "id" char(36) [pk, not null]
+
+  Note: 'Stub: defined in another domain file. Only referenced columns shown.'
+}
+
+Ref "staff_assignments_staff_member_id_fkey": "staff_assignments"."staff_member_id" > "staff_members"."id" [delete: restrict, update: restrict]
+Ref "staff_assignments_trip_id_fkey": "staff_assignments"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+Ref "trips_package_id_fkey": "trips"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+
+TableGroup "trips" {
+  "trips"
+  "staff_assignments"
+}
+
+TableGroup "referenced_from_other_domains" {
+  "staff_members"
+  "trek_packages"
+}

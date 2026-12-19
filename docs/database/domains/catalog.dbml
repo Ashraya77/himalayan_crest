@@ -1,0 +1,172 @@
+// Domain: catalog - Public trekking catalogue: destinations, packages, itinerary and images.
+// Generated from the live MariaDB catalog + Prisma schema + migrations (documentation only).
+// Import at https://dbdiagram.io (Import > From DBML).
+
+Project himalayan_crest {
+  database_type: 'MariaDB'
+  Note: 'MariaDB 10.11 (mariadb:10.11). Managed with Prisma migrations. All FKs are RESTRICT on delete; _prisma_migrations is omitted.'
+}
+
+Enum "PackageType" {
+  "TREKKING"
+  "TOUR"
+  "EXPEDITION"
+  "DAY_HIKE"
+  "OTHER"
+}
+
+Enum "Difficulty" {
+  "EASY"
+  "MODERATE"
+  "CHALLENGING"
+  "DIFFICULT"
+}
+
+Enum "PackageStatus" {
+  "DRAFT"
+  "PUBLISHED"
+  "ARCHIVED"
+}
+
+Table "destinations" {
+  "id" char(36) [pk, not null]
+  "name" varchar(200) [not null]
+  "slug" varchar(180) [not null]
+  "description" text [null]
+  "cover_image_url" varchar(2048) [null]
+  "is_active" tinyint(1) [not null, default: 1]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "cover_media_id" char(36) [null]
+
+  indexes {
+    "cover_media_id" [name: 'destinations_cover_media_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("is_active", "name") [name: 'destinations_is_active_name_idx']
+    "slug" [unique, name: 'destinations_slug_key']
+  }
+}
+
+Table "trek_packages" {
+  "id" char(36) [pk, not null]
+  "destination_id" char(36) [not null]
+  "title" varchar(200) [not null]
+  "slug" varchar(180) [not null]
+  "summary" varchar(500) [not null]
+  "description" longtext [not null]
+  "type" "PackageType" [not null]
+  "difficulty" "Difficulty" [not null]
+  "duration_days" int(11) [not null]
+  "max_altitude_meters" int(11) [null]
+  "starting_price" decimal(14,4) [not null]
+  "currency" char(3) [not null]
+  "min_group_size" int(11) [null]
+  "max_group_size" int(11) [null]
+  "starting_location" varchar(200) [null]
+  "ending_location" varchar(200) [null]
+  "accommodation" text [null]
+  "meals" text [null]
+  "transportation" text [null]
+  "best_months" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "highlights" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "inclusions" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "exclusions" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "cover_image_url" varchar(2048) [null]
+  "meta_title" varchar(200) [null]
+  "meta_description" varchar(500) [null]
+  "status" "PackageStatus" [not null, default: 'DRAFT']
+  "is_featured" tinyint(1) [not null, default: 0]
+  "published_at" datetime(3) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "cover_media_id" char(36) [null]
+
+  indexes {
+    "cover_media_id" [name: 'trek_packages_cover_media_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("destination_id", "status") [name: 'trek_packages_destination_id_status_idx']
+    "slug" [unique, name: 'trek_packages_slug_key']
+    ("status", "is_featured", "published_at") [name: 'trek_packages_status_is_featured_published_at_idx']
+    ("status", "published_at") [name: 'trek_packages_status_published_at_idx']
+    ("status", "type", "difficulty", "duration_days") [name: 'trek_packages_status_type_difficulty_duration_days_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- trek_packages_nonnegative_altitude: `max_altitude_meters` >= 0
+- trek_packages_nonnegative_price: `starting_price` >= 0
+- trek_packages_positive_duration: `duration_days` > 0
+- trek_packages_publication_timestamp: `status` <> 'PUBLISHED' or `published_at` is not null
+- trek_packages_valid_group_sizes: (`min_group_size` is null or `min_group_size` > 0) and (`max_group_size` is null or `max_group_size` > 0) and (`min_group_size` is null or `max_group_size` is null or `min_group_size` <= `max_group_size`)
+'''
+}
+
+Table "itinerary_days" {
+  "id" char(36) [pk, not null]
+  "package_id" char(36) [not null]
+  "day_number" int(11) [not null]
+  "title" varchar(200) [not null]
+  "description" text [not null]
+  "starting_location" varchar(200) [null]
+  "ending_location" varchar(200) [null]
+  "altitude_meters" int(11) [null]
+  "walking_duration_minutes" int(11) [null]
+  "distance_km" decimal(10,3) [null]
+  "accommodation" varchar(500) [null]
+  "meals" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("package_id", "day_number") [unique, name: 'itinerary_days_package_id_day_number_key']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- itinerary_days_nonnegative_details: (`altitude_meters` is null or `altitude_meters` >= 0) and (`walking_duration_minutes` is null or `walking_duration_minutes` >= 0) and (`distance_km` is null or `distance_km` >= 0)
+'''
+}
+
+Table "package_images" {
+  "id" char(36) [pk, not null]
+  "package_id" char(36) [not null]
+  "image_url" varchar(2048) [not null]
+  "alt_text" varchar(250) [null]
+  "caption" varchar(500) [null]
+  "sort_order" int(11) [not null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "media_id" char(36) [null]
+
+  indexes {
+    "media_id" [name: 'package_images_media_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("package_id", "sort_order") [name: 'package_images_package_id_sort_order_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- package_images_positive_sort_order: `sort_order` > 0
+'''
+}
+
+Table "media" {
+  "id" char(36) [pk, not null]
+
+  Note: 'Stub: defined in another domain file. Only referenced columns shown.'
+}
+
+Ref "destinations_cover_media_id_fkey": "destinations"."cover_media_id" > "media"."id" [delete: restrict, update: restrict]
+Ref "itinerary_days_package_id_fkey": "itinerary_days"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+Ref "package_images_media_id_fkey": "package_images"."media_id" > "media"."id" [delete: restrict, update: restrict]
+Ref "package_images_package_id_fkey": "package_images"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+Ref "trek_packages_cover_media_id_fkey": "trek_packages"."cover_media_id" > "media"."id" [delete: restrict, update: restrict]
+Ref "trek_packages_destination_id_fkey": "trek_packages"."destination_id" > "destinations"."id" [delete: restrict, update: restrict]
+
+TableGroup "catalog" {
+  "destinations"
+  "trek_packages"
+  "itinerary_days"
+  "package_images"
+}
+
+TableGroup "referenced_from_other_domains" {
+  "media"
+}

@@ -9,6 +9,7 @@ import { listTreks } from '@/lib/api/content';
 export const metadata: Metadata = {
   title: 'Plan a Trip',
   description: 'Try the sample reservation form for a trekking route in Nepal.',
+  robots: { index: false, follow: false },
 };
 
 export default function BookingPage({ searchParams }: PageProps<'/booking'>) {

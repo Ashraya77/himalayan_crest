@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
+import { createPageMetadata } from '@/lib/seo/metadata';
 import { Container } from '@/components/shared/container';
 import { PageHeader } from '@/components/shared/page-header';
 import { SectionHeading } from '@/components/shared/section-heading';
 import { PreviewForm } from '@/features/forms/preview-form';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: 'Contact',
   description: 'Preview the contact form for questions about trekking routes and trip planning.',
-};
+  path: '/contact',
+});
 
 export default function ContactPage() {
   return (

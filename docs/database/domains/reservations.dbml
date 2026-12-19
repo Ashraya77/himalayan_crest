@@ -1,0 +1,194 @@
+// Domain: reservations - CRM and booking pipeline: customers, inquiries, bookings, travelers.
+// Generated from the live MariaDB catalog + Prisma schema + migrations (documentation only).
+// Import at https://dbdiagram.io (Import > From DBML).
+
+Project himalayan_crest {
+  database_type: 'MariaDB'
+  Note: 'MariaDB 10.11 (mariadb:10.11). Managed with Prisma migrations. All FKs are RESTRICT on delete; _prisma_migrations is omitted.'
+}
+
+Enum "InquirySource" {
+  "WEBSITE"
+  "WHATSAPP"
+  "EMAIL"
+  "PHONE"
+  "TRIPADVISOR"
+  "SOCIAL_MEDIA"
+  "REFERRAL"
+  "WALK_IN"
+  "OTHER"
+}
+
+Enum "InquiryStatus" {
+  "NEW"
+  "CONTACTED"
+  "NEGOTIATING"
+  "CONVERTED"
+  "CLOSED"
+  "LOST"
+}
+
+Enum "BookingStatus" {
+  "PENDING"
+  "CONFIRMED"
+  "CANCELLED"
+  "COMPLETED"
+}
+
+Table "customers" {
+  "id" char(36) [pk, not null]
+  "full_name" varchar(200) [not null]
+  "email" varchar(254) [null]
+  "phone" varchar(32) [null]
+  "nationality" char(2) [null]
+  "preferred_language" varchar(100) [null]
+  "notes" text [null]
+  "is_active" tinyint(1) [not null, default: 1]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("is_active", "full_name") [name: 'customers_is_active_full_name_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- customers_has_contact: `email` is not null and char_length(trim(`email`)) > 0 or `phone` is not null and char_length(trim(`phone`)) > 0
+'''
+}
+
+Table "inquiries" {
+  "id" char(36) [pk, not null]
+  "customer_id" char(36) [null]
+  "package_id" char(36) [null]
+  "full_name" varchar(200) [not null]
+  "email" varchar(254) [null]
+  "phone" varchar(32) [null]
+  "source" "InquirySource" [not null]
+  "status" "InquiryStatus" [not null, default: 'NEW']
+  "preferred_start_date" date [null]
+  "preferred_end_date" date [null]
+  "group_size" int(11) [null]
+  "message" text [null]
+  "quoted_amount" decimal(14,4) [null]
+  "quoted_currency" char(3) [null]
+  "notes" text [null]
+  "next_follow_up_at" datetime(3) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    "created_at" [name: 'inquiries_created_at_idx']
+    ("customer_id", "created_at") [name: 'inquiries_customer_id_created_at_idx']
+    "next_follow_up_at" [name: 'inquiries_next_follow_up_at_idx']
+    ("package_id", "status") [name: 'inquiries_package_id_status_idx']
+    ("source", "created_at") [name: 'inquiries_source_created_at_idx']
+    ("status", "next_follow_up_at") [name: 'inquiries_status_next_follow_up_at_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- inquiries_has_contact: `email` is not null and char_length(trim(`email`)) > 0 or `phone` is not null and char_length(trim(`phone`)) > 0
+- inquiries_positive_group_size: `group_size` > 0
+- inquiries_valid_preferred_dates: `preferred_end_date` >= `preferred_start_date`
+- inquiries_valid_quote: `quoted_amount` is null and `quoted_currency` is null or `quoted_amount` is not null and `quoted_amount` >= 0 and `quoted_currency` is not null
+'''
+}
+
+Table "bookings" {
+  "id" char(36) [pk, not null]
+  "booking_reference" varchar(32) [not null]
+  "customer_id" char(36) [not null]
+  "package_id" char(36) [not null]
+  "inquiry_id" char(36) [null]
+  "package_title_snapshot" varchar(200) [not null, note: 'Package title captured at booking time.']
+  "start_date" date [not null]
+  "end_date" date [not null]
+  "group_size" int(11) [not null]
+  "total_amount" decimal(14,4) [not null]
+  "currency" char(3) [not null]
+  "status" "BookingStatus" [not null, default: 'PENDING']
+  "source" "InquirySource" [not null]
+  "special_requests" text [null]
+  "notes" text [null]
+  "confirmed_at" datetime(3) [null]
+  "cancelled_at" datetime(3) [null]
+  "cancellation_reason" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "trip_id" char(36) [null]
+
+  indexes {
+    "booking_reference" [unique, name: 'bookings_booking_reference_key']
+    "created_at" [name: 'bookings_created_at_idx']
+    ("customer_id", "created_at") [name: 'bookings_customer_id_created_at_idx']
+    "inquiry_id" [unique, name: 'bookings_inquiry_id_key']
+    ("package_id", "start_date") [name: 'bookings_package_id_start_date_idx']
+    ("source", "created_at") [name: 'bookings_source_created_at_idx']
+    ("status", "start_date") [name: 'bookings_status_start_date_idx']
+    ("trip_id", "status") [name: 'bookings_trip_id_status_idx']
+  }
+
+  Note: '''
+Customer bookings. 0..1 per inquiry (unique inquiry_id). May be attached to a trip.
+
+CHECK constraints (not representable in DBML):
+- bookings_cancellation_details: `status` <> 'CANCELLED' or `cancelled_at` is not null and `cancellation_reason` is not null and char_length(trim(`cancellation_reason`)) > 0
+- bookings_confirmation_date: `status` not in ('CONFIRMED','COMPLETED') or `confirmed_at` is not null
+- bookings_nonnegative_total: `total_amount` >= 0
+- bookings_positive_group_size: `group_size` > 0
+- bookings_valid_dates: `end_date` >= `start_date`
+'''
+}
+
+Table "travelers" {
+  "id" char(36) [pk, not null]
+  "booking_id" char(36) [not null]
+  "full_name" varchar(200) [not null]
+  "nationality" char(2) [null]
+  "date_of_birth" date [null]
+  "email" varchar(254) [null]
+  "phone" varchar(32) [null]
+  "emergency_contact_name" varchar(200) [null]
+  "emergency_contact_phone" varchar(32) [null]
+  "dietary_requirements" varchar(500) [null]
+  "special_requirements" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("booking_id", "created_at") [name: 'travelers_booking_id_created_at_idx']
+  }
+}
+
+Table "trek_packages" {
+  "id" char(36) [pk, not null]
+
+  Note: 'Stub: defined in another domain file. Only referenced columns shown.'
+}
+
+Table "trips" {
+  "id" char(36) [pk, not null]
+
+  Note: 'Stub: defined in another domain file. Only referenced columns shown.'
+}
+
+Ref "bookings_customer_id_fkey": "bookings"."customer_id" > "customers"."id" [delete: restrict, update: restrict]
+Ref "bookings_inquiry_id_fkey": "bookings"."inquiry_id" - "inquiries"."id" [delete: restrict, update: restrict]
+Ref "bookings_package_id_fkey": "bookings"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+Ref "bookings_trip_id_fkey": "bookings"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+Ref "inquiries_customer_id_fkey": "inquiries"."customer_id" > "customers"."id" [delete: restrict, update: restrict]
+Ref "inquiries_package_id_fkey": "inquiries"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+Ref "travelers_booking_id_fkey": "travelers"."booking_id" > "bookings"."id" [delete: restrict, update: restrict]
+
+TableGroup "reservations" {
+  "customers"
+  "inquiries"
+  "bookings"
+  "travelers"
+}
+
+TableGroup "referenced_from_other_domains" {
+  "trek_packages"
+  "trips"
+}

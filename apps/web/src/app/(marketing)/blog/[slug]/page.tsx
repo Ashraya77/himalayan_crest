@@ -5,6 +5,7 @@ import { Container } from '@/components/shared/container';
 import { PageHeader } from '@/components/shared/page-header';
 import { SectionHeading } from '@/components/shared/section-heading';
 import { getArticle, listArticles } from '@/lib/api/content';
+import { createPageMetadata } from '@/lib/seo/metadata';
 
 export async function generateStaticParams() {
   const articles = await listArticles();
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: PageProps<'/blog/[slug]'>): P
   const article = await getArticle((await params).slug);
   if (!article) notFound();
 
-  return { title: article.title, description: article.description };
+  return createPageMetadata({ title: article.title, description: article.description, path: `/blog/${article.slug}`, type: 'article' });
 }
 
 export default async function ArticlePage({ params }: PageProps<'/blog/[slug]'>) {

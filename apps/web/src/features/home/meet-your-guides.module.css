@@ -1,0 +1,115 @@
+.spread {
+  display: grid;
+  padding-block: var(--cinema-section-space);
+  gap: var(--cinema-gap);
+}
+
+.title {
+  font-size: clamp(2rem, 9.4vw, 3.5rem);
+  line-height: 1.04;
+  letter-spacing: -.055em;
+}
+
+.photos {
+  display: grid;
+  grid-template-columns: 39% 45% 16%;
+  align-items: end;
+}
+
+.photos img {
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  border-radius: var(--home-radius);
+}
+
+.portrait {
+  grid-column: 1 / 3;
+  aspect-ratio: 1;
+  object-position: center 76%;
+}
+
+.trail {
+  grid-column: 2 / -1;
+  margin-top: -18%;
+  outline: .4rem solid var(--cinema-snow);
+  position: relative;
+}
+
+.credits {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: .3rem;
+  margin-top: 1rem;
+  font-size: .75rem;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+
+.credits a {
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+.story p {
+  color: var(--muted-foreground);
+  max-width: 39ch;
+  font-size: var(--cinema-body-size);
+  line-height: 1.7;
+}
+
+.link {
+  margin-top: .8rem;
+  border-bottom: 1px solid;
+}
+
+.link svg { transition: transform var(--cinema-motion-fast) var(--cinema-ease-out); }
+.link:hover { color: var(--primary-hover); text-decoration: none; }
+.link:hover svg { transform: translate(2px, -2px); }
+.spread a:focus-visible { outline: 3px solid var(--ring); outline-offset: 4px; }
+
+@media (min-width: 768px) {
+  .spread {
+    grid-template-columns: 46% 3% 6% 24% 21%;
+    grid-template-rows: 1fr auto auto 1fr auto auto;
+    gap: 0;
+  }
+
+  .photos { display: contents; }
+  .photos .portrait {
+    grid-area: 1 / 1 / 6;
+    aspect-ratio: 4 / 5;
+    height: 100%;
+  }
+
+  .trail { grid-area: 5 / 3 / 6 / 5; margin: 0; outline: none; }
+  .credits {
+    grid-area: 6 / 1 / 7 / -1;
+    grid-template-columns: 49% 51%;
+  }
+
+  .title {
+    grid-area: 2 / 4 / 3 / -1;
+    font-size: clamp(2.125rem, 4.65vw, 5rem);
+  }
+
+  .story {
+    grid-area: 3 / 4 / 4 / -1;
+    margin-block: var(--cinema-gap) 1.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link svg { transition: none; }
+  .link:hover svg { transform: none; }
+}
+
+/* React's streamed fragment otherwise stays hidden when scripts are disabled.
+   Override the important hidden rule only for the fragment containing this spread. */
+@layer theme {
+  @media (scripting: none) {
+    [hidden]:has(> section > .spread) {
+      display: block !important;
+    }
+  }
+}

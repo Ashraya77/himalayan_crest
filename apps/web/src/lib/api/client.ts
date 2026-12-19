@@ -1,6 +1,12 @@
 import 'server-only';
 
-export async function fetchApiJson(path: string, options?: RequestInit): Promise<unknown> {
+export class ApiResponseError extends Error {
+  constructor(readonly status: number, readonly retryAfter: string | null) {
+    super(`REST API request failed with HTTP ${status}.`);
+  }
+}
+
+export async function fetchApiJson(path: string, options?: RequestInit, expectedStatus?: number): Promise<unknown> {
   const baseUrl = process.env.API_BASE_URL;
   if (!baseUrl) {
     throw new Error('API_BASE_URL is required when using the REST API.');
@@ -22,8 +28,8 @@ export async function fetchApiJson(path: string, options?: RequestInit): Promise
     throw new Error('Could not reach the REST API.', { cause });
   }
 
-  if (!response.ok) {
-    throw new Error(`REST API request failed with HTTP ${response.status}.`);
+  if (!response.ok || (expectedStatus !== undefined && response.status !== expectedStatus)) {
+    throw new ApiResponseError(response.status, response.headers.get('retry-after'));
   }
 
   try {

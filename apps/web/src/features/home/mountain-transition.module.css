@@ -1,0 +1,12 @@
+.transition {
+  width: 100%;
+  height: clamp(2.75rem, 5.5vw, 5.5rem);
+  overflow: hidden;
+  line-height: 0;
+}
+
+.transition svg { display: block; width: 100%; height: 100%; }
+.toInk { background: var(--cinema-snow); }
+.toInk path { fill: var(--cinema-ink); }
+.toGlacier { background: var(--cinema-ink); }
+.toGlacier path { fill: var(--cinema-glacier); }

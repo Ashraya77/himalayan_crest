@@ -1,14 +1,16 @@
 import type { Metadata } from 'next';
+import { createPageMetadata } from '@/lib/seo/metadata';
 import { Container } from '@/components/shared/container';
 import { DestinationCard } from '@/components/shared/destination-card';
 import { PageHeader } from '@/components/shared/page-header';
 import { SectionHeading } from '@/components/shared/section-heading';
 import { listDestinations } from '@/lib/api/content';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: 'Destinations',
   description: 'Explore the Everest and Annapurna trekking regions of Nepal.',
-};
+  path: '/destinations',
+});
 
 export default async function DestinationsPage() {
   const destinations = await listDestinations();

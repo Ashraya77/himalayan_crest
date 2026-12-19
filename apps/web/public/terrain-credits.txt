@@ -1,0 +1,30 @@
+Himalayan Crest • Nepal relief
+
+The terrain uses cropped, color-graded EOxCloudless 2016 imagery with shaded relief.
+EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH
+(Contains modified Copernicus Sentinel data 2016 & 2017)
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+https://cloudless.eox.at/documentation/faq
+
+Elevation resampled from Mapterhorn. Original datasets and licenses
+https://mapterhorn.com/attribution/
+Boundary from Natural Earth, 1:10m Admin 0 countries, public domain.
+Locations via Mapcarta, © OpenStreetMap contributors (ODbL) and GeoNames (CC BY 4.0).
+https://www.openstreetmap.org/copyright
+https://www.geonames.org/
+
+Preview photographs resized and converted to WebP
+CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Each of the following adaptations is available under the same license.
+Megaurab09 https://commons.wikimedia.org/wiki/File:The_Walled_City_of_Lo_Manthang.jpg
+Megaurab09 https://commons.wikimedia.org/wiki/File:Frozen_Veins_of_the_Himalayas_-_Panchakunda_from_Above.jpg
+Q-lieb-in https://commons.wikimedia.org/wiki/File:Starry_night_in_Langtang_National_Park.jpg
+Nir Bahadur Gurung https://commons.wikimedia.org/wiki/File:Mardi_himal_trek.jpg
+SPRASAPRADIP https://commons.wikimedia.org/wiki/File:Annapurna_mountain_from_khumai_dada.jpg
+Krishna Pokhrel https://commons.wikimedia.org/wiki/File:View_of_Telicho_Lake,.jpg
+
+CC BY 2.0 https://creativecommons.org/licenses/by/2.0/
+Ben Tubby https://commons.wikimedia.org/wiki/File:Sunrise,_Manaslu.jpg
+
+CC0 https://creativecommons.org/publicdomain/zero/1.0/
+Rosan Harmens https://commons.wikimedia.org/wiki/File:Annapurna_Base_Camp,_Ghandruk,_Nepal.jpg

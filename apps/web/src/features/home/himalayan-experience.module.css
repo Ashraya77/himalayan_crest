@@ -1,0 +1,320 @@
+.scene {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: grid;
+  min-height: clamp(28rem, 72svh, 56rem);
+  background: var(--cinema-ink);
+  color: var(--cinema-snow);
+}
+
+.landscape, .scene::before {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+
+.poster, .teaser {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 56% 40%;
+}
+
+.teaser {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.teaser[data-visible] { opacity: 1; }
+.scene::before {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(to top, rgb(2 15 30 / 0.73), transparent 64%),
+    linear-gradient(65deg, rgb(3 21 38 / 0.62), transparent 62%);
+}
+
+.overlay {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  align-items: end;
+}
+
+.copy {
+  margin-block: 6rem clamp(2rem, 8svh, 6rem);
+  text-shadow: 0 2px 16px rgb(2 15 30 / 0.24);
+}
+
+.eyebrow {
+  font-size: var(--cinema-eyebrow-size);
+  line-height: 1.5;
+  letter-spacing: 0.19em;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.heading {
+  margin-top: clamp(1rem, 2svh, 2rem);
+  font-weight: 500;
+  font-size: clamp(3.75rem, min(6.3vw, 12svh), 8.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+
+.mask {
+  display: block;
+  clip-path: inset(-0.12em -0.12em -0.24em);
+}
+.line { display: block; }
+.heading em { margin-top: 0.06em; font-weight: 500; }
+
+.credit {
+  justify-self: end;
+  margin-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  font-size: 0.75rem;
+  text-shadow: 0 1px 4px #000;
+}
+.credit a { text-decoration: underline; }
+.scene:has(.teaser[data-visible])::before {
+  background: linear-gradient(25deg, rgb(0 12 27 / 0.85), transparent 75%);
+}
+.scene:has(.teaser[data-visible]) .credit { visibility: hidden; }
+
+.watch, .toggle, .close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  cursor: pointer;
+  color: white;
+}
+
+.watch { margin-top: 1.75rem; gap: 1rem; font-size: 1rem; font-weight: 700; }
+.watch span, .toggle, .close {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 0.8);
+  background: rgb(2 15 30 / 0.35);
+}
+.watch span { width: 3.5rem; height: 3.5rem; }
+.watch svg { margin-left: 0.125rem; }
+.watch:hover span, .toggle:hover, .close:hover { color: var(--cinema-ink); background: white; }
+.toggle { position: absolute; right: 0; bottom: max(1.25rem, env(safe-area-inset-bottom)); width: 3rem; }
+.scene:not(:has(.teaser[data-visible])) .toggle { display: none; }
+.scene :focus-visible { outline: 2px solid white; outline-offset: 5px; }
+.watch:focus-visible { opacity: 1 !important; }
+.scene [hidden] { display: none; }
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: black;
+  color: white;
+  margin: 0;
+}
+.dialog::backdrop { background: black; }
+:global(html):has(.dialog[open]) { overflow: hidden; }
+.dialog video { width: 100%; height: 100%; object-fit: contain; }
+.dialog video:focus-visible { outline-offset: -3px; }
+.close {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  width: 3rem;
+}
+.failure { margin-top: 1rem; font-weight: 600; }
+
+@media (max-width: 767px) {
+  .poster, .teaser { object-position: 58% center; }
+  .scene::before {
+    background: linear-gradient(to top, rgb(1 15 29 / 0.85), rgb(1 15 29 / 0.5) 32%, transparent 68%);
+  }
+  .eyebrow { font-size: 0.6875rem; letter-spacing: 0.14em; }
+  .heading { font-size: clamp(2.35rem, 10vw, 4.75rem); line-height: 1.05; }
+  .copy { margin-bottom: max(4.5rem, 10svh); }
+  .credit { justify-self: start; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .teaser { transition: opacity 300ms ease; }
+  .watch span, .toggle, .close { transition: background-color 200ms ease, color 200ms ease; }
+}
+
+/* In normal flow every photograph has its own caption, including without JS. */
+.journey {
+  --edge: max(6vw, (100vw - 1520px) / 2);
+  color: white;
+  background: var(--cinema-ink);
+}
+
+.stage, .frame { position: relative; }
+.frame { height: clamp(22rem, 65svh, 53rem); overflow: clip; }
+.frame img { object-fit: cover; }
+.frame:nth-of-type(2) img { object-position: 6% 38%; }
+.frame:nth-of-type(3) img { object-position: 57% 60%; }
+.frame:last-of-type img { object-position: 56% 40%; }
+
+.frame figcaption {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: end;
+  padding-bottom: max(4rem, 13svh);
+  background: linear-gradient(0deg, rgb(1 16 30 / .84), rgb(1 16 30 / .53) 24%, transparent 58%);
+  text-shadow: 0 1px 6px rgb(1 16 30 / .4);
+  font-weight: 550;
+  font-size: clamp(2rem, min(6.3vw, 11svh), 7.5rem);
+  line-height: 1.06;
+  letter-spacing: -.05em;
+}
+
+.frame figcaption span {
+  display: block;
+  margin-bottom: 1rem;
+  font-size: clamp(.72rem, .92vw, .95rem);
+  font-weight: 750;
+  line-height: 1.4;
+  text-transform: uppercase;
+  letter-spacing: .17em;
+}
+
+.tools {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  padding: 1rem var(--edge) 4rem;
+  background: linear-gradient(rgb(2 17 29 / .78), transparent);
+  pointer-events: none;
+}
+
+.tools a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  pointer-events: auto;
+  font-size: .875rem;
+  font-weight: 650;
+  text-shadow: 0 1px 4px #001223, 0 0 8px #001223;
+}
+
+.tools a:hover { text-decoration: underline; text-underline-offset: .3em; }
+.tools a:focus-visible { outline: 2px solid white; outline-offset: 4px; background: var(--cinema-ink); }
+.count, .track { display: none; }
+
+@media (max-width: 767px) {
+  .frame figcaption { font-size: clamp(2.15rem, 10vw, 4rem); padding-bottom: 2.25rem; }
+  .frame figcaption > div { padding-right: 8%; text-wrap: balance; }
+  .frame:last-of-type { height: max(22rem, 72svh); }
+}
+
+@keyframes dissolve { from { opacity: 0; } to { opacity: 1; } }
+@keyframes settle { from { transform: scale(1.055); } to { transform: none; } }
+@keyframes climb { from { transform: scale(1.04) translateY(1.6%); } to { transform: scale(1.02) translateY(-.8%); } }
+@keyframes first { 0%, 9% { opacity: 1; } 14%, 100% { opacity: 0; } }
+@keyframes second { 0%, 22%, 42%, 100% { opacity: 0; } 27%, 37% { opacity: 1; } }
+@keyframes third { 0%, 49%, 68%, 100% { opacity: 0; } 54%, 63% { opacity: 1; } }
+@keyframes last { 0%, 78%, 95%, 100% { opacity: 0; } 83%, 90% { opacity: 1; } }
+@keyframes release { 0%, 94% { pointer-events: auto; } 95%, 100% { pointer-events: none; } }
+@keyframes retreat { 0%, 89% { opacity: 1; } 95%, 100% { opacity: 0; } }
+@keyframes progress { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+@supports (animation-timeline: view()) and (animation-range: contain) {
+  @media (prefers-reduced-motion: no-preference) and (max-width: 899px) {
+    .frame img {
+      animation: settle linear both;
+      animation-timeline: view();
+      animation-range: entry 0% exit 60%;
+    }
+    .frame:nth-of-type(2) img { transform-origin: left center; }
+    .frame:last-of-type figcaption {
+      animation: dissolve reverse linear both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 35%;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 500px) and (min-width: 900px) {
+    .journey { height: 335svh; view-timeline: --crossing block; }
+    .stage { position: sticky; top: 0; height: 100svh; overflow: clip; }
+    .stage .frame { position: absolute; inset: 0; height: 100%; }
+    .frame:nth-of-type(2) { --start: 12%; --end: 24%; }
+    .frame:nth-of-type(3) { --start: 40%; --end: 52%; }
+    .frame:last-of-type { --start: 66%; --end: 81%; }
+    .frame:not(:first-of-type) {
+      opacity: 0;
+      animation: dissolve linear both;
+      animation-timeline: --crossing;
+      animation-range: contain var(--start) contain var(--end);
+    }
+    /* The preceding opaque frame stays underneath until Next Image decodes its successor. */
+    .frame:not(:first-of-type):not(:has(img[data-ready])) { animation-name: none; }
+    .frame:nth-of-type(2) figcaption { text-align: right; }
+    .frame:nth-of-type(3) figcaption { padding-bottom: 12svh; }
+    .frame img {
+      animation: settle linear both;
+      animation-timeline: --crossing;
+      animation-range: contain var(--start, 0%) contain calc(var(--start, 0%) + 30%);
+    }
+    .frame:nth-of-type(2) img { animation-name: climb; transform-origin: left; }
+    .frame figcaption, .count {
+      animation: first linear both;
+      animation-timeline: --crossing;
+      animation-range: contain;
+    }
+    .frame:nth-of-type(2) :is(figcaption, .count) { animation-name: second; }
+    .frame:nth-of-type(3) :is(figcaption, .count) { animation-name: third; }
+    .frame:nth-of-type(4) :is(figcaption, .count) { animation-name: last; }
+    .count, .track {
+      position: absolute;
+      display: block;
+      right: var(--edge);
+      top: 32%;
+      text-shadow: 0 1px 4px #001223, 0 0 8px #001223;
+      font-size: .875rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .track {
+      top: calc(32% + 2rem);
+      width: 2px;
+      height: 15%;
+      background: rgb(255 255 255 / .4);
+    }
+    .track::before {
+      content: '';
+      display: block;
+      height: 100%;
+      background: white;
+      transform-origin: top;
+      animation: progress linear both;
+      animation-timeline: --crossing;
+      animation-range: contain;
+    }
+    .track, .tools:not(:focus-within) {
+      animation: retreat linear both;
+      animation-timeline: --crossing;
+      animation-range: contain;
+    }
+    .tools {
+      inset: auto 0 0;
+      padding-block: 3rem 1rem;
+      background: linear-gradient(transparent, rgb(2 17 29 / .8));
+    }
+    .tools a {
+      animation: release linear both;
+      animation-timeline: --crossing;
+      animation-range: contain;
+    }
+  }
+}

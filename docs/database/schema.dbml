@@ -1,0 +1,1353 @@
+// Himalayan Crest - complete database schema
+// Generated from the live MariaDB catalog + Prisma schema + migrations (documentation only).
+// Import at https://dbdiagram.io (Import > From DBML).
+
+Project himalayan_crest {
+  database_type: 'MariaDB'
+  Note: 'MariaDB 10.11 (mariadb:10.11). Managed with Prisma migrations. All FKs are RESTRICT on delete; _prisma_migrations is omitted.'
+}
+
+Enum "PackageType" {
+  "TREKKING"
+  "TOUR"
+  "EXPEDITION"
+  "DAY_HIKE"
+  "OTHER"
+}
+
+Enum "Difficulty" {
+  "EASY"
+  "MODERATE"
+  "CHALLENGING"
+  "DIFFICULT"
+}
+
+Enum "PackageStatus" {
+  "DRAFT"
+  "PUBLISHED"
+  "ARCHIVED"
+}
+
+Enum "PublicationStatus" {
+  "DRAFT"
+  "PUBLISHED"
+  "ARCHIVED"
+}
+
+Enum "PaymentType" {
+  "RECEIPT"
+  "REFUND"
+}
+
+Enum "PaymentMethod" {
+  "CASH"
+  "BANK_TRANSFER"
+  "CARD"
+  "DIGITAL_WALLET"
+  "OTHER"
+}
+
+Enum "PaymentStatus" {
+  "RECORDED"
+  "VOIDED"
+}
+
+Enum "ExpenseCategory" {
+  "ACCOMMODATION"
+  "FOOD"
+  "TRANSPORTATION"
+  "PERMIT"
+  "EQUIPMENT"
+  "MEDICAL"
+  "COMMUNICATION"
+  "MARKETING"
+  "OFFICE"
+  "OTHER"
+}
+
+Enum "ExpenseFundingSource" {
+  "COMPANY"
+  "TRIP_ADVANCE"
+  "STAFF_PERSONAL"
+}
+
+Enum "ExpenseStatus" {
+  "PENDING"
+  "APPROVED"
+  "REJECTED"
+  "VOIDED"
+}
+
+Enum "StaffPaymentType" {
+  "ADVANCE"
+  "SETTLEMENT"
+  "REIMBURSEMENT"
+}
+
+Enum "TripAdvanceStatus" {
+  "OPEN"
+  "SETTLED"
+  "VOIDED"
+}
+
+Enum "UserRole" {
+  "super_admin"
+  "admin"
+  "guide"
+}
+
+Enum "AccountAuditAction" {
+  "SUPER_ADMIN_BOOTSTRAPPED"
+  "ACCOUNT_CREATED"
+  "ACCOUNT_UPDATED"
+  "PASSWORD_RESET"
+  "ACCOUNT_DEACTIVATED"
+  "SESSIONS_REVOKED"
+  "PASSWORD_CHANGED"
+  "TWO_FACTOR_ENROLLED"
+  "BACKUP_CODES_REGENERATED"
+  "SUPER_ADMIN_RECOVERED"
+  "ROLE_CHANGED"
+  "BUSINESS_OPERATION"
+}
+
+Enum "TripTaskCategory" {
+  "DOCUMENTATION"
+  "PERMITS"
+  "ACCOMMODATION"
+  "TRANSPORTATION"
+  "EQUIPMENT"
+  "FINANCE"
+  "BRIEFING"
+  "SAFETY"
+  "OTHER"
+}
+
+Enum "TripTaskStatus" {
+  "PENDING"
+  "COMPLETED"
+  "NOT_APPLICABLE"
+}
+
+Enum "PermitStatus" {
+  "REQUIRED"
+  "PROCESSING"
+  "ISSUED"
+  "EXPIRED"
+  "CANCELLED"
+  "NOT_REQUIRED"
+}
+
+Enum "TripUpdateStatus" {
+  "ON_TRACK"
+  "DELAYED"
+  "ROUTE_CHANGED"
+  "COMPLETED"
+  "OTHER"
+}
+
+Enum "IncidentCategory" {
+  "MEDICAL"
+  "INJURY"
+  "WEATHER"
+  "TRANSPORTATION"
+  "EQUIPMENT"
+  "MISSING_PERSON"
+  "ROUTE_DISRUPTION"
+  "OTHER"
+}
+
+Enum "IncidentSeverity" {
+  "LOW"
+  "MEDIUM"
+  "HIGH"
+  "CRITICAL"
+}
+
+Enum "IncidentStatus" {
+  "OPEN"
+  "RESOLVED"
+}
+
+Enum "InquirySource" {
+  "WEBSITE"
+  "WHATSAPP"
+  "EMAIL"
+  "PHONE"
+  "TRIPADVISOR"
+  "SOCIAL_MEDIA"
+  "REFERRAL"
+  "WALK_IN"
+  "OTHER"
+}
+
+Enum "InquiryStatus" {
+  "NEW"
+  "CONTACTED"
+  "NEGOTIATING"
+  "CONVERTED"
+  "CLOSED"
+  "LOST"
+}
+
+Enum "BookingStatus" {
+  "PENDING"
+  "CONFIRMED"
+  "CANCELLED"
+  "COMPLETED"
+}
+
+Enum "TripType" {
+  "PRIVATE"
+  "GROUP"
+}
+
+Enum "TripStatus" {
+  "PLANNED"
+  "CONFIRMED"
+  "IN_PROGRESS"
+  "COMPLETED"
+  "CANCELLED"
+}
+
+Enum "AssignmentRole" {
+  "LEAD_GUIDE"
+  "ASSISTANT_GUIDE"
+  "PORTER"
+  "OTHER"
+}
+
+Enum "AssignmentStatus" {
+  "ASSIGNED"
+  "ACCEPTED"
+  "COMPLETED"
+  "CANCELLED"
+}
+
+Enum "StaffType" {
+  "GUIDE"
+  "ASSISTANT_GUIDE"
+  "PORTER"
+  "OTHER"
+}
+
+Enum "EmploymentType" {
+  "PERMANENT"
+  "FREELANCE"
+  "SEASONAL"
+}
+
+Table "accounts" {
+  "id" char(36) [pk, not null]
+  "user_id" char(36) [not null]
+  "account_id" varchar(191) [not null]
+  "provider_id" varchar(191) [not null]
+  "password" text [null]
+  "access_token" text [null]
+  "refresh_token" text [null]
+  "id_token" text [null]
+  "access_token_expires_at" datetime(3) [null]
+  "refresh_token_expires_at" datetime(3) [null]
+  "scope" varchar(191) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("provider_id", "account_id") [unique, name: 'accounts_provider_id_account_id_key']
+    "user_id" [name: 'accounts_user_id_idx']
+  }
+
+  Note: '''
+Better Auth credential/provider accounts (password hash stored here).
+'''
+}
+
+Table "account_audit" {
+  "id" char(36) [pk, not null]
+  "actor_id" char(36) [null]
+  "target_id" char(36) [null, note: 'Nullable since migration 20261209000009 (business operations have no target user).']
+  "action" "AccountAuditAction" [not null]
+  "role" "UserRole" [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "previous_role" "UserRole" [null]
+  "operation" varchar(64) [null]
+  "resource_id" char(36) [null, note: 'Polymorphic id paired with resource_type. NO foreign key in the database.']
+  "resource_type" varchar(40) [null]
+
+  indexes {
+    ("action", "created_at", "id") [name: 'account_audit_action_created_at_id_idx']
+    ("actor_id", "created_at") [name: 'account_audit_actor_id_created_at_idx']
+    ("target_id", "created_at") [name: 'account_audit_target_id_created_at_idx']
+  }
+
+  Note: '''
+Account and business-operation audit log. Written by app and by DB trigger users_audit_role_change.
+
+CHECK constraints (not representable in DBML):
+- account_audit_scope_check: `action` = 'BUSINESS_OPERATION' and `role` is null and `operation` is not null and `resource_type` is not null and `resource_id` is not null or `action` <> 'BUSINESS_OPERATION' and `role` is not null and `operation` is null and `resource_type` is null and `resource_id` is null
+'''
+}
+
+Table "auth_rate_limits" {
+  "id" char(36) [pk, not null]
+  "key" varchar(191) [not null]
+  "count" int(11) [not null]
+  "last_request" bigint(20) [not null]
+
+  indexes {
+    "key" [unique, name: 'auth_rate_limits_key_key']
+  }
+
+  Note: '''
+Better Auth database rate-limit storage.
+'''
+}
+
+Table "blog_posts" {
+  "id" char(36) [pk, not null]
+  "title" varchar(200) [not null]
+  "slug" varchar(180) [not null]
+  "excerpt" varchar(500) [not null]
+  "content" longtext [not null]
+  "cover_media_id" char(36) [null]
+  "author_name" varchar(200) [null]
+  "tags" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "status" "PublicationStatus" [not null, default: 'DRAFT']
+  "is_featured" tinyint(1) [not null, default: 0]
+  "meta_title" varchar(200) [null]
+  "meta_description" varchar(500) [null]
+  "published_at" datetime(3) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    "cover_media_id" [name: 'blog_posts_cover_media_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    "slug" [unique, name: 'blog_posts_slug_key']
+    ("status", "is_featured", "published_at") [name: 'blog_posts_status_is_featured_published_at_idx']
+    ("status", "published_at") [name: 'blog_posts_status_published_at_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- blog_posts_publication_check: `status` = 'PUBLISHED' = (`published_at` is not null)
+'''
+}
+
+Table "bookings" {
+  "id" char(36) [pk, not null]
+  "booking_reference" varchar(32) [not null]
+  "customer_id" char(36) [not null]
+  "package_id" char(36) [not null]
+  "inquiry_id" char(36) [null]
+  "package_title_snapshot" varchar(200) [not null, note: 'Package title captured at booking time.']
+  "start_date" date [not null]
+  "end_date" date [not null]
+  "group_size" int(11) [not null]
+  "total_amount" decimal(14,4) [not null]
+  "currency" char(3) [not null]
+  "status" "BookingStatus" [not null, default: 'PENDING']
+  "source" "InquirySource" [not null]
+  "special_requests" text [null]
+  "notes" text [null]
+  "confirmed_at" datetime(3) [null]
+  "cancelled_at" datetime(3) [null]
+  "cancellation_reason" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "trip_id" char(36) [null]
+
+  indexes {
+    "booking_reference" [unique, name: 'bookings_booking_reference_key']
+    "created_at" [name: 'bookings_created_at_idx']
+    ("customer_id", "created_at") [name: 'bookings_customer_id_created_at_idx']
+    "inquiry_id" [unique, name: 'bookings_inquiry_id_key']
+    ("package_id", "start_date") [name: 'bookings_package_id_start_date_idx']
+    ("source", "created_at") [name: 'bookings_source_created_at_idx']
+    ("status", "start_date") [name: 'bookings_status_start_date_idx']
+    ("trip_id", "status") [name: 'bookings_trip_id_status_idx']
+  }
+
+  Note: '''
+Customer bookings. 0..1 per inquiry (unique inquiry_id). May be attached to a trip.
+
+CHECK constraints (not representable in DBML):
+- bookings_cancellation_details: `status` <> 'CANCELLED' or `cancelled_at` is not null and `cancellation_reason` is not null and char_length(trim(`cancellation_reason`)) > 0
+- bookings_confirmation_date: `status` not in ('CONFIRMED','COMPLETED') or `confirmed_at` is not null
+- bookings_nonnegative_total: `total_amount` >= 0
+- bookings_positive_group_size: `group_size` > 0
+- bookings_valid_dates: `end_date` >= `start_date`
+'''
+}
+
+Table "business_profile" {
+  "id" int(11) [pk, not null, note: 'Singleton row: CHECK id = 1.']
+  "name" varchar(200) [not null]
+  "description" varchar(500) [null]
+  "email" varchar(254) [null]
+  "phones" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "whatsapp" varchar(32) [null]
+  "address" varchar(500) [null]
+  "social_links" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "latitude" decimal(9,6) [null]
+  "longitude" decimal(9,6) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  Note: '''
+Singleton company profile.
+
+CHECK constraints (not representable in DBML):
+- business_profile_coordinates_check: `latitude` is null and `longitude` is null or `latitude` is not null and `longitude` is not null and `latitude` between -90 and 90 and `longitude` between -180 and 180
+- business_profile_singleton_check: `id` = 1
+'''
+}
+
+Table "customers" {
+  "id" char(36) [pk, not null]
+  "full_name" varchar(200) [not null]
+  "email" varchar(254) [null]
+  "phone" varchar(32) [null]
+  "nationality" char(2) [null]
+  "preferred_language" varchar(100) [null]
+  "notes" text [null]
+  "is_active" tinyint(1) [not null, default: 1]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("is_active", "full_name") [name: 'customers_is_active_full_name_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- customers_has_contact: `email` is not null and char_length(trim(`email`)) > 0 or `phone` is not null and char_length(trim(`phone`)) > 0
+'''
+}
+
+Table "destinations" {
+  "id" char(36) [pk, not null]
+  "name" varchar(200) [not null]
+  "slug" varchar(180) [not null]
+  "description" text [null]
+  "cover_image_url" varchar(2048) [null]
+  "is_active" tinyint(1) [not null, default: 1]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "cover_media_id" char(36) [null]
+
+  indexes {
+    "cover_media_id" [name: 'destinations_cover_media_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("is_active", "name") [name: 'destinations_is_active_name_idx']
+    "slug" [unique, name: 'destinations_slug_key']
+  }
+}
+
+Table "expenses" {
+  "id" char(36) [pk, not null]
+  "trip_id" char(36) [null]
+  "staff_assignment_id" char(36) [null]
+  "trip_advance_id" char(36) [null]
+  "category" "ExpenseCategory" [not null]
+  "description" varchar(500) [not null]
+  "amount" decimal(14,4) [not null]
+  "currency" char(3) [not null]
+  "exchange_rate_to_npr" decimal(14,8) [not null]
+  "expense_date" date [not null]
+  "receipt_reference" varchar(200) [null]
+  "funding_source" "ExpenseFundingSource" [not null]
+  "status" "ExpenseStatus" [not null, default: 'PENDING']
+  "submitted_by_id" char(36) [not null]
+  "reviewed_by_id" char(36) [null]
+  "reviewed_at" datetime(3) [null]
+  "rejection_reason" text [null]
+  "void_reason" text [null]
+  "voided_at" datetime(3) [null]
+  "voided_by_id" char(36) [null]
+  "notes" text [null]
+  "idempotency_key" char(36) [not null]
+  "request_hash" char(64) [not null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("expense_date", "status") [name: 'expenses_expense_date_status_idx']
+    "idempotency_key" [unique, name: 'expenses_idempotency_key_key']
+    "reviewed_by_id" [name: 'expenses_reviewed_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("staff_assignment_id", "status") [name: 'expenses_staff_assignment_id_status_idx']
+    ("status", "category", "expense_date") [name: 'expenses_status_category_expense_date_idx']
+    ("submitted_by_id", "expense_date") [name: 'expenses_submitted_by_id_expense_date_idx']
+    ("trip_advance_id", "status") [name: 'expenses_trip_advance_id_status_idx']
+    ("trip_id", "status", "expense_date") [name: 'expenses_trip_id_status_expense_date_idx']
+    "voided_by_id" [name: 'expenses_voided_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+  }
+
+  Note: '''
+Trip/company expenses with approval workflow.
+
+CHECK constraints (not representable in DBML):
+- expenses_exchange_rate_check: `exchange_rate_to_npr` > 0 and (`currency` <> 'NPR' or `exchange_rate_to_npr` = 1)
+- expenses_funding_links_check: `funding_source` = 'TRIP_ADVANCE' = (`trip_advance_id` is not null) and (`funding_source` = 'COMPANY' or `staff_assignment_id` is not null) and (`staff_assignment_id` is null or `trip_id` is not null)
+- expenses_positive_amount_check: `amount` > 0
+- expenses_review_audit_check: `reviewed_by_id` is null = (`reviewed_at` is null) and (`status` not in ('APPROVED','REJECTED') or `reviewed_by_id` is not null) and (`status` <> 'REJECTED' or `rejection_reason` is not null)
+- expenses_void_audit_check: `status` = 'VOIDED' = (`voided_at` is not null) and `voided_at` is null = (`voided_by_id` is null) and `voided_at` is null = (`void_reason` is null)
+'''
+}
+
+Table "faqs" {
+  "id" char(36) [pk, not null]
+  "package_id" char(36) [null]
+  "question" varchar(300) [not null]
+  "answer" text [not null]
+  "category" varchar(100) [null]
+  "sort_order" int(11) [not null, default: 0]
+  "is_active" tinyint(1) [not null, default: 0]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("package_id", "is_active", "sort_order") [name: 'faqs_package_id_is_active_sort_order_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- faqs_order_check: `sort_order` >= 0
+'''
+}
+
+Table "inquiries" {
+  "id" char(36) [pk, not null]
+  "customer_id" char(36) [null]
+  "package_id" char(36) [null]
+  "full_name" varchar(200) [not null]
+  "email" varchar(254) [null]
+  "phone" varchar(32) [null]
+  "source" "InquirySource" [not null]
+  "status" "InquiryStatus" [not null, default: 'NEW']
+  "preferred_start_date" date [null]
+  "preferred_end_date" date [null]
+  "group_size" int(11) [null]
+  "message" text [null]
+  "quoted_amount" decimal(14,4) [null]
+  "quoted_currency" char(3) [null]
+  "notes" text [null]
+  "next_follow_up_at" datetime(3) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    "created_at" [name: 'inquiries_created_at_idx']
+    ("customer_id", "created_at") [name: 'inquiries_customer_id_created_at_idx']
+    "next_follow_up_at" [name: 'inquiries_next_follow_up_at_idx']
+    ("package_id", "status") [name: 'inquiries_package_id_status_idx']
+    ("source", "created_at") [name: 'inquiries_source_created_at_idx']
+    ("status", "next_follow_up_at") [name: 'inquiries_status_next_follow_up_at_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- inquiries_has_contact: `email` is not null and char_length(trim(`email`)) > 0 or `phone` is not null and char_length(trim(`phone`)) > 0
+- inquiries_positive_group_size: `group_size` > 0
+- inquiries_valid_preferred_dates: `preferred_end_date` >= `preferred_start_date`
+- inquiries_valid_quote: `quoted_amount` is null and `quoted_currency` is null or `quoted_amount` is not null and `quoted_amount` >= 0 and `quoted_currency` is not null
+'''
+}
+
+Table "itinerary_days" {
+  "id" char(36) [pk, not null]
+  "package_id" char(36) [not null]
+  "day_number" int(11) [not null]
+  "title" varchar(200) [not null]
+  "description" text [not null]
+  "starting_location" varchar(200) [null]
+  "ending_location" varchar(200) [null]
+  "altitude_meters" int(11) [null]
+  "walking_duration_minutes" int(11) [null]
+  "distance_km" decimal(10,3) [null]
+  "accommodation" varchar(500) [null]
+  "meals" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("package_id", "day_number") [unique, name: 'itinerary_days_package_id_day_number_key']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- itinerary_days_nonnegative_details: (`altitude_meters` is null or `altitude_meters` >= 0) and (`walking_duration_minutes` is null or `walking_duration_minutes` >= 0) and (`distance_km` is null or `distance_km` >= 0)
+'''
+}
+
+Table "media" {
+  "id" char(36) [pk, not null]
+  "original_filename" varchar(255) [not null]
+  "storage_key" varchar(50) [not null]
+  "mime_type" varchar(40) [not null]
+  "size_bytes" int(11) [not null]
+  "width" int(11) [null]
+  "height" int(11) [null]
+  "alt_text" varchar(250) [null]
+  "caption" varchar(500) [null]
+  "uploaded_by_id" char(36) [not null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("created_at", "id") [name: 'media_created_at_id_idx']
+    "storage_key" [unique, name: 'media_storage_key_key']
+    "uploaded_by_id" [name: 'media_uploaded_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+  }
+
+  Note: '''
+Uploaded image library, referenced by destinations, packages, package images, blog posts and testimonials.
+
+CHECK constraints (not representable in DBML):
+- media_dimensions_check: `width` is null and `height` is null or `width` is not null and `height` is not null and `width` > 0 and `height` > 0
+- media_mime_check: `mime_type` in ('image/jpeg','image/png','image/webp')
+- media_size_check: `size_bytes` > 0
+'''
+}
+
+Table "package_images" {
+  "id" char(36) [pk, not null]
+  "package_id" char(36) [not null]
+  "image_url" varchar(2048) [not null]
+  "alt_text" varchar(250) [null]
+  "caption" varchar(500) [null]
+  "sort_order" int(11) [not null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "media_id" char(36) [null]
+
+  indexes {
+    "media_id" [name: 'package_images_media_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("package_id", "sort_order") [name: 'package_images_package_id_sort_order_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- package_images_positive_sort_order: `sort_order` > 0
+'''
+}
+
+Table "payments" {
+  "id" char(36) [pk, not null]
+  "booking_id" char(36) [not null]
+  "reference" varchar(40) [not null]
+  "type" "PaymentType" [not null]
+  "original_payment_id" char(36) [null]
+  "amount" decimal(14,4) [not null]
+  "currency" char(3) [not null]
+  "exchange_rate_to_npr" decimal(14,8) [not null]
+  "payment_method" "PaymentMethod" [not null]
+  "transaction_reference" varchar(200) [null]
+  "transaction_date" date [not null]
+  "notes" text [null]
+  "recorded_by_id" char(36) [not null]
+  "status" "PaymentStatus" [not null, default: 'RECORDED']
+  "void_reason" text [null]
+  "voided_at" datetime(3) [null]
+  "voided_by_id" char(36) [null]
+  "idempotency_key" char(36) [not null, note: 'Client-supplied idempotency key (unique).']
+  "request_hash" char(64) [not null, note: 'Hash of the originating request, used for idempotent replay checks.']
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("booking_id", "status", "transaction_date") [name: 'payments_booking_id_status_transaction_date_idx']
+    "idempotency_key" [unique, name: 'payments_idempotency_key_key']
+    ("original_payment_id", "status") [name: 'payments_original_payment_id_status_idx']
+    "recorded_by_id" [name: 'payments_recorded_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    "reference" [unique, name: 'payments_reference_key']
+    ("transaction_date", "status") [name: 'payments_transaction_date_status_idx']
+    "voided_by_id" [name: 'payments_voided_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+  }
+
+  Note: '''
+Customer receipts and refunds. Refunds self-reference the original payment.
+
+CHECK constraints (not representable in DBML):
+- payments_exchange_rate_check: `exchange_rate_to_npr` > 0 and (`currency` <> 'NPR' or `exchange_rate_to_npr` = 1)
+- payments_positive_amount_check: `amount` > 0
+- payments_refund_source_check: `type` = 'REFUND' = (`original_payment_id` is not null) and (`original_payment_id` is null or `original_payment_id` <> `id`)
+- payments_void_audit_check: `status` = 'VOIDED' = (`voided_at` is not null) and `voided_at` is null = (`voided_by_id` is null) and `voided_at` is null = (`void_reason` is null)
+'''
+}
+
+Table "permits" {
+  "id" char(36) [pk, not null]
+  "trip_id" char(36) [not null]
+  "traveler_id" char(36) [null]
+  "name" varchar(200) [not null]
+  "permit_number" varchar(100) [null]
+  "issuing_authority" varchar(200) [null]
+  "status" "PermitStatus" [not null, default: 'REQUIRED']
+  "issued_at" date [null]
+  "valid_from" date [null]
+  "valid_until" date [null]
+  "document_reference" varchar(500) [null]
+  "notes" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    "traveler_id" [name: 'permits_traveler_id_idx']
+    ("trip_id", "status", "valid_until") [name: 'permits_trip_id_status_valid_until_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- permits_date_range_check: (`valid_from` is null or `valid_until` is null or `valid_from` <= `valid_until`) and (`issued_at` is null or `valid_until` is null or `issued_at` <= `valid_until`)
+- permits_issued_details_check: `status` <> 'ISSUED' or `permit_number` is not null and char_length(trim(`permit_number`)) > 0 and `issuing_authority` is not null and char_length(trim(`issuing_authority`)) > 0 and `issued_at` is not null and `valid_from` is not null and `valid_until` is not null
+'''
+}
+
+Table "sessions" {
+  "id" char(36) [pk, not null]
+  "user_id" char(36) [not null]
+  "token" char(64) [not null, note: 'Stores a hash of the session token (64 chars), not the raw token.']
+  "expires_at" datetime(3) [not null]
+  "second_factor_verified" tinyint(1) [not null, default: 0]
+  "authentication_started_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "revoked_at" datetime(3) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "ip_address" varchar(191) [null]
+  "user_agent" text [null]
+  "impersonated_by" char(36) [null, note: 'Better Auth admin-plugin field. NO foreign key in the database.']
+
+  indexes {
+    "expires_at" [name: 'sessions_expires_at_idx']
+    "token" [unique, name: 'sessions_token_key']
+    "user_id" [name: 'sessions_user_id_idx']
+  }
+
+  Note: '''
+Auth sessions. Revocable via revoked_at.
+'''
+}
+
+Table "staff_assignments" {
+  "id" char(36) [pk, not null]
+  "trip_id" char(36) [not null]
+  "staff_member_id" char(36) [not null]
+  "role" "AssignmentRole" [not null]
+  "start_date" date [not null]
+  "end_date" date [not null]
+  "daily_rate" decimal(12,2) [not null, note: 'Amount in NPR.']
+  "payable_days" int(11) [not null]
+  "allowance" decimal(12,2) [not null, default: 0.00, note: 'Amount in NPR.']
+  "status" "AssignmentStatus" [not null, default: 'ASSIGNED']
+  "notes" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("staff_member_id", "status", "start_date", "end_date") [name: 'staff_assignments_staff_member_id_status_start_date_end_date_idx']
+    ("trip_id", "status", "role") [name: 'staff_assignments_trip_id_status_role_idx']
+  }
+
+  Note: '''
+Junction-like entity: staff_members <-> trips with role, dates and pay. No unique constraint on (trip, staff).
+
+CHECK constraints (not representable in DBML):
+- staff_assignments_compensation_check: `daily_rate` >= 0 and `allowance` >= 0 and `payable_days` > 0
+- staff_assignments_date_range_check: `start_date` <= `end_date`
+'''
+}
+
+Table "staff_availability" {
+  "id" char(36) [pk, not null]
+  "staff_member_id" char(36) [not null]
+  "start_date" date [not null]
+  "end_date" date [not null]
+  "reason" varchar(500) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("staff_member_id", "start_date", "end_date") [name: 'staff_availability_staff_member_id_start_date_end_date_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- staff_availability_date_range: `end_date` >= `start_date`
+'''
+}
+
+Table "staff_members" {
+  "id" char(36) [pk, not null]
+  "user_id" char(36) [null]
+  "full_name" varchar(200) [not null]
+  "phone" varchar(32) [not null]
+  "email" varchar(254) [null]
+  "photo_url" varchar(2048) [null]
+  "type" "StaffType" [not null]
+  "employment_type" "EmploymentType" [not null]
+  "license_number" varchar(100) [null]
+  "license_expires_at" date [null]
+  "languages" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "expertise" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "years_of_experience" int(11) [null]
+  "daily_rate" decimal(12,2) [null, note: 'Amount in NPR.']
+  "emergency_contact_name" varchar(200) [null]
+  "emergency_contact_phone" varchar(32) [null]
+  "is_active" tinyint(1) [not null, default: 1]
+  "notes" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("employment_type", "is_active") [name: 'staff_members_employment_type_is_active_idx']
+    ("is_active", "full_name") [name: 'staff_members_is_active_full_name_idx']
+    ("type", "is_active") [name: 'staff_members_type_is_active_idx']
+    "user_id" [unique, name: 'staff_members_user_id_key']
+  }
+
+  Note: '''
+Guides, porters and other staff. user_id is optional and, when set, restricted to GUIDE or ASSISTANT_GUIDE by a CHECK.
+
+CHECK constraints (not representable in DBML):
+- staff_members_daily_rate_nonnegative: `daily_rate` >= 0
+- staff_members_experience_nonnegative: `years_of_experience` >= 0
+- staff_members_login_guide_type: `user_id` is null or `type` in ('GUIDE','ASSISTANT_GUIDE')
+'''
+}
+
+Table "staff_payments" {
+  "id" char(36) [pk, not null]
+  "staff_assignment_id" char(36) [not null]
+  "expense_id" char(36) [null]
+  "reference" varchar(40) [not null]
+  "type" "StaffPaymentType" [not null]
+  "amount" decimal(24,2) [not null]
+  "payment_method" "PaymentMethod" [not null]
+  "payment_date" date [not null]
+  "transaction_reference" varchar(200) [null]
+  "notes" text [null]
+  "recorded_by_id" char(36) [not null]
+  "status" "PaymentStatus" [not null, default: 'RECORDED']
+  "void_reason" text [null]
+  "voided_at" datetime(3) [null]
+  "voided_by_id" char(36) [null]
+  "idempotency_key" char(36) [not null]
+  "request_hash" char(64) [not null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("expense_id", "status") [name: 'staff_payments_expense_id_status_idx']
+    "idempotency_key" [unique, name: 'staff_payments_idempotency_key_key']
+    ("payment_date", "status") [name: 'staff_payments_payment_date_status_idx']
+    "recorded_by_id" [name: 'staff_payments_recorded_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    "reference" [unique, name: 'staff_payments_reference_key']
+    ("staff_assignment_id", "status", "payment_date") [name: 'staff_payments_staff_assignment_id_status_payment_date_idx']
+    "voided_by_id" [name: 'staff_payments_voided_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+  }
+
+  Note: '''
+Payments to staff for an assignment (advance, settlement, reimbursement).
+
+CHECK constraints (not representable in DBML):
+- staff_payments_expense_link_check: `type` = 'REIMBURSEMENT' = (`expense_id` is not null)
+- staff_payments_positive_amount_check: `amount` > 0
+- staff_payments_void_audit_check: `status` = 'VOIDED' = (`voided_at` is not null) and `voided_at` is null = (`voided_by_id` is null) and `voided_at` is null = (`void_reason` is null)
+'''
+}
+
+Table "testimonials" {
+  "id" char(36) [pk, not null]
+  "customer_name" varchar(200) [not null]
+  "country" char(2) [null]
+  "package_id" char(36) [null]
+  "media_id" char(36) [null]
+  "rating" int(11) [not null]
+  "review" text [not null]
+  "source" varchar(200) [null]
+  "source_url" varchar(2048) [null]
+  "is_published" tinyint(1) [not null, default: 0]
+  "is_featured" tinyint(1) [not null, default: 0]
+  "sort_order" int(11) [not null, default: 0]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("is_published", "sort_order") [name: 'testimonials_is_published_sort_order_idx']
+    "media_id" [name: 'testimonials_media_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("package_id", "is_published", "sort_order") [name: 'testimonials_package_id_is_published_sort_order_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- testimonials_order_check: `sort_order` >= 0
+- testimonials_rating_check: `rating` between 1 and 5
+'''
+}
+
+Table "travelers" {
+  "id" char(36) [pk, not null]
+  "booking_id" char(36) [not null]
+  "full_name" varchar(200) [not null]
+  "nationality" char(2) [null]
+  "date_of_birth" date [null]
+  "email" varchar(254) [null]
+  "phone" varchar(32) [null]
+  "emergency_contact_name" varchar(200) [null]
+  "emergency_contact_phone" varchar(32) [null]
+  "dietary_requirements" varchar(500) [null]
+  "special_requirements" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("booking_id", "created_at") [name: 'travelers_booking_id_created_at_idx']
+  }
+}
+
+Table "trek_packages" {
+  "id" char(36) [pk, not null]
+  "destination_id" char(36) [not null]
+  "title" varchar(200) [not null]
+  "slug" varchar(180) [not null]
+  "summary" varchar(500) [not null]
+  "description" longtext [not null]
+  "type" "PackageType" [not null]
+  "difficulty" "Difficulty" [not null]
+  "duration_days" int(11) [not null]
+  "max_altitude_meters" int(11) [null]
+  "starting_price" decimal(14,4) [not null]
+  "currency" char(3) [not null]
+  "min_group_size" int(11) [null]
+  "max_group_size" int(11) [null]
+  "starting_location" varchar(200) [null]
+  "ending_location" varchar(200) [null]
+  "accommodation" text [null]
+  "meals" text [null]
+  "transportation" text [null]
+  "best_months" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "highlights" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "inclusions" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "exclusions" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK']
+  "cover_image_url" varchar(2048) [null]
+  "meta_title" varchar(200) [null]
+  "meta_description" varchar(500) [null]
+  "status" "PackageStatus" [not null, default: 'DRAFT']
+  "is_featured" tinyint(1) [not null, default: 0]
+  "published_at" datetime(3) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "cover_media_id" char(36) [null]
+
+  indexes {
+    "cover_media_id" [name: 'trek_packages_cover_media_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("destination_id", "status") [name: 'trek_packages_destination_id_status_idx']
+    "slug" [unique, name: 'trek_packages_slug_key']
+    ("status", "is_featured", "published_at") [name: 'trek_packages_status_is_featured_published_at_idx']
+    ("status", "published_at") [name: 'trek_packages_status_published_at_idx']
+    ("status", "type", "difficulty", "duration_days") [name: 'trek_packages_status_type_difficulty_duration_days_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- trek_packages_nonnegative_altitude: `max_altitude_meters` >= 0
+- trek_packages_nonnegative_price: `starting_price` >= 0
+- trek_packages_positive_duration: `duration_days` > 0
+- trek_packages_publication_timestamp: `status` <> 'PUBLISHED' or `published_at` is not null
+- trek_packages_valid_group_sizes: (`min_group_size` is null or `min_group_size` > 0) and (`max_group_size` is null or `max_group_size` > 0) and (`min_group_size` is null or `max_group_size` is null or `min_group_size` <= `max_group_size`)
+'''
+}
+
+Table "trips" {
+  "id" char(36) [pk, not null]
+  "reference" varchar(32) [not null]
+  "package_id" char(36) [not null]
+  "title" varchar(200) [not null]
+  "type" "TripType" [not null]
+  "start_date" date [not null]
+  "end_date" date [not null]
+  "capacity" int(11) [not null]
+  "status" "TripStatus" [not null, default: 'PLANNED']
+  "itinerary_snapshot" longtext [not null, note: 'JSON stored as longtext with json_valid() CHECK JSON array copied from the package itinerary; length must equal trip days.']
+  "notes" text [null]
+  "started_at" datetime(3) [null]
+  "completed_at" datetime(3) [null]
+  "cancelled_at" datetime(3) [null]
+  "cancellation_reason" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("package_id", "start_date") [name: 'trips_package_id_start_date_idx']
+    "reference" [unique, name: 'trips_reference_key']
+    ("start_date", "end_date") [name: 'trips_start_date_end_date_idx']
+    ("status", "start_date") [name: 'trips_status_start_date_idx']
+    ("type", "start_date") [name: 'trips_type_start_date_idx']
+  }
+
+  Note: '''
+A scheduled departure of a package; many bookings may share one trip.
+
+CHECK constraints (not representable in DBML):
+- trips_capacity_check: `capacity` > 0
+- trips_date_range_check: `start_date` <= `end_date`
+- trips_itinerary_duration_check: json_type(`itinerary_snapshot`) = 'ARRAY' and json_length(`itinerary_snapshot`) = to_days(`end_date`) - to_days(`start_date`) + 1
+'''
+}
+
+Table "trip_advances" {
+  "id" char(36) [pk, not null]
+  "trip_id" char(36) [not null]
+  "staff_assignment_id" char(36) [not null]
+  "reference" varchar(40) [not null]
+  "amount" decimal(24,2) [not null]
+  "issued_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "issued_by_id" char(36) [not null]
+  "returned_amount" decimal(24,2) [not null, default: 0.00]
+  "returned_at" datetime(3) [null]
+  "status" "TripAdvanceStatus" [not null, default: 'OPEN']
+  "settled_at" datetime(3) [null]
+  "settled_by_id" char(36) [null]
+  "void_reason" text [null]
+  "voided_at" datetime(3) [null]
+  "voided_by_id" char(36) [null]
+  "notes" text [null]
+  "idempotency_key" char(36) [not null]
+  "request_hash" char(64) [not null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    "idempotency_key" [unique, name: 'trip_advances_idempotency_key_key']
+    ("issued_at", "status") [name: 'trip_advances_issued_at_status_idx']
+    "issued_by_id" [name: 'trip_advances_issued_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    "reference" [unique, name: 'trip_advances_reference_key']
+    "settled_by_id" [name: 'trip_advances_settled_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("staff_assignment_id", "status") [name: 'trip_advances_staff_assignment_id_status_idx']
+    ("status", "issued_at") [name: 'trip_advances_status_issued_at_idx']
+    ("trip_id", "status") [name: 'trip_advances_trip_id_status_idx']
+    "voided_by_id" [name: 'trip_advances_voided_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+  }
+
+  Note: '''
+Cash advances to staff for a trip.
+
+CHECK constraints (not representable in DBML):
+- trip_advances_balance_values_check: `amount` > 0 and `returned_amount` >= 0 and `returned_amount` <= `amount` and `returned_amount` = 0 = (`returned_at` is null)
+- trip_advances_settlement_audit_check: `status` = 'SETTLED' = (`settled_at` is not null) and `settled_at` is null = (`settled_by_id` is null)
+- trip_advances_void_audit_check: `status` = 'VOIDED' = (`voided_at` is not null) and `voided_at` is null = (`voided_by_id` is null) and `voided_at` is null = (`void_reason` is null)
+'''
+}
+
+Table "trip_advance_returns" {
+  "id" char(36) [pk, not null]
+  "trip_advance_id" char(36) [not null]
+  "amount" decimal(24,2) [not null]
+  "returned_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "recorded_by_id" char(36) [not null]
+  "status" "PaymentStatus" [not null, default: 'RECORDED']
+  "void_reason" text [null]
+  "voided_at" datetime(3) [null]
+  "voided_by_id" char(36) [null]
+  "notes" text [null]
+  "idempotency_key" char(36) [not null]
+  "request_hash" char(64) [not null]
+
+  indexes {
+    "idempotency_key" [unique, name: 'trip_advance_returns_idempotency_key_key']
+    "recorded_by_id" [name: 'trip_advance_returns_recorded_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("returned_at", "status") [name: 'trip_advance_returns_returned_at_status_idx']
+    ("trip_advance_id", "status", "returned_at") [name: 'trip_advance_returns_trip_advance_id_status_returned_at_idx']
+    "voided_by_id" [name: 'trip_advance_returns_voided_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+  }
+
+  Note: '''
+Returns against a trip advance (no created_at/updated_at columns).
+
+CHECK constraints (not representable in DBML):
+- trip_advance_returns_positive_amount_check: `amount` > 0
+- trip_advance_returns_void_audit_check: `status` = 'VOIDED' = (`voided_at` is not null) and `voided_at` is null = (`voided_by_id` is null) and `voided_at` is null = (`void_reason` is null)
+'''
+}
+
+Table "trip_incidents" {
+  "id" char(36) [pk, not null]
+  "trip_id" char(36) [not null]
+  "staff_assignment_id" char(36) [null]
+  "reported_by_id" char(36) [not null]
+  "category" "IncidentCategory" [not null]
+  "severity" "IncidentSeverity" [not null]
+  "title" varchar(200) [not null]
+  "description" text [not null]
+  "location" varchar(200) [null]
+  "occurred_at" datetime(3) [not null]
+  "status" "IncidentStatus" [not null, default: 'OPEN']
+  "resolution_notes" text [null]
+  "resolved_at" datetime(3) [null]
+  "resolved_by_id" char(36) [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("reported_by_id", "occurred_at") [name: 'trip_incidents_reported_by_id_occurred_at_idx']
+    "resolved_by_id" [name: 'trip_incidents_resolved_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    "staff_assignment_id" [name: 'trip_incidents_staff_assignment_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("status", "severity", "category", "occurred_at") [name: 'trip_incidents_status_severity_category_occurred_at_idx']
+    ("trip_id", "status", "severity", "occurred_at") [name: 'trip_incidents_trip_id_status_severity_occurred_at_idx']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- trip_incidents_resolution_check: `status` = 'RESOLVED' = (`resolved_at` is not null) and `resolved_at` is null = (`resolved_by_id` is null) and `resolved_at` is null = (`resolution_notes` is null) and (`resolved_at` is null or `resolved_at` >= `occurred_at`)
+'''
+}
+
+Table "trip_tasks" {
+  "id" char(36) [pk, not null]
+  "trip_id" char(36) [not null]
+  "template_key" varchar(40) [null]
+  "title" varchar(200) [not null]
+  "description" text [null]
+  "category" "TripTaskCategory" [not null]
+  "status" "TripTaskStatus" [not null, default: 'PENDING']
+  "is_required" tinyint(1) [not null, default: 1]
+  "assigned_staff_assignment_id" char(36) [null]
+  "due_date" date [null]
+  "completed_at" datetime(3) [null]
+  "completed_by_id" char(36) [null]
+  "not_applicable_reason" text [null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    ("assigned_staff_assignment_id", "status") [name: 'trip_tasks_assigned_staff_assignment_id_status_idx']
+    "completed_by_id" [name: 'trip_tasks_completed_by_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("trip_id", "status", "is_required") [name: 'trip_tasks_trip_id_status_is_required_idx']
+    ("trip_id", "template_key") [unique, name: 'trip_tasks_trip_id_template_key_key']
+  }
+
+  Note: '''
+CHECK constraints (not representable in DBML):
+- trip_tasks_completion_check: `status` = 'COMPLETED' = (`completed_at` is not null) and `completed_at` is null = (`completed_by_id` is null)
+- trip_tasks_not_applicable_check: `status` = 'NOT_APPLICABLE' = (`not_applicable_reason` is not null) and (`not_applicable_reason` is null or char_length(trim(`not_applicable_reason`)) > 0)
+'''
+}
+
+Table "trip_updates" {
+  "id" char(36) [pk, not null]
+  "trip_id" char(36) [not null]
+  "staff_assignment_id" char(36) [not null]
+  "corrects_update_id" char(36) [null]
+  "day_number" int(11) [null]
+  "location" varchar(200) [null]
+  "title" varchar(200) [not null]
+  "message" text [not null]
+  "status" "TripUpdateStatus" [not null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    "corrects_update_id" [name: 'trip_updates_corrects_update_id_fkey', note: 'implicit InnoDB index backing a foreign key']
+    ("staff_assignment_id", "created_at") [name: 'trip_updates_staff_assignment_id_created_at_idx']
+    ("trip_id", "created_at") [name: 'trip_updates_trip_id_created_at_idx']
+  }
+
+  Note: '''
+Field updates; corrects_update_id self-reference forms a correction chain.
+
+CHECK constraints (not representable in DBML):
+- trip_updates_correction_check: `corrects_update_id` is null or `corrects_update_id` <> `id`
+- trip_updates_day_number_check: `day_number` is null or `day_number` > 0
+'''
+}
+
+Table "two_factor" {
+  "id" char(36) [pk, not null]
+  "user_id" char(36) [not null]
+  "secret" text [not null]
+  "backup_codes" text [not null]
+  "verified" tinyint(1) [not null, default: 0]
+  "failed_verification_count" int(11) [not null, default: 0]
+  "locked_until" datetime(3) [null]
+
+  indexes {
+    "user_id" [unique, name: 'two_factor_user_id_key']
+  }
+
+  Note: '''
+TOTP secrets and backup codes. One row per user.
+'''
+}
+
+Table "users" {
+  "id" char(36) [pk, not null]
+  "full_name" varchar(200) [not null]
+  "email" varchar(254) [not null, note: 'Provisioning normalizes email before saving.']
+  "email_verified" tinyint(1) [not null, default: 0]
+  "phone" varchar(191) [null]
+  "image" varchar(191) [null]
+  "role" "UserRole" [not null]
+  "is_active" tinyint(1) [not null, default: 1]
+  "must_change_password" tinyint(1) [not null, default: 0]
+  "sessions_valid_after" datetime(3) [not null, default: `current_timestamp(3)`, note: 'Sessions authenticated before this instant are invalid. A trigger bumps it on role change.']
+  "super_admin_slot" tinyint(4) [null, note: 'STORED GENERATED: case when `role` = super_admin then 1 else NULL end Generated column: 1 when role = super_admin else NULL; UNIQUE index allows at most one super_admin.']
+  "banned" tinyint(1) [not null, default: 0]
+  "ban_reason" text [null]
+  "ban_expires" datetime(3) [null]
+  "two_factor_enabled" tinyint(1) [not null, default: 0]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    "email" [unique, name: 'users_email_key']
+    "super_admin_slot" [unique, name: 'users_super_admin_slot_key']
+  }
+
+  Note: '''
+Single identity table for all login accounts (roles: super_admin, admin, guide). Referenced by many audit columns across finance, operations and content.
+
+TRIGGERS (not representable in DBML):
+- users_audit_role_change: AFTER UPDATE
+- users_cut_off_sessions_on_role_change: BEFORE UPDATE
+'''
+}
+
+Table "verifications" {
+  "id" char(36) [pk, not null]
+  "identifier" varchar(191) [not null]
+  "value" text [not null]
+  "expires_at" datetime(3) [not null]
+  "created_at" datetime(3) [not null, default: `current_timestamp(3)`]
+  "updated_at" datetime(3) [not null, default: `current_timestamp(3)`]
+
+  indexes {
+    "identifier" [name: 'verifications_identifier_idx']
+  }
+}
+
+Ref "accounts_user_id_fkey": "accounts"."user_id" > "users"."id" [delete: restrict, update: cascade]
+Ref "account_audit_actor_id_fkey": "account_audit"."actor_id" > "users"."id" [delete: restrict, update: cascade]
+Ref "account_audit_target_id_fkey": "account_audit"."target_id" > "users"."id" [delete: restrict, update: cascade]
+Ref "blog_posts_cover_media_id_fkey": "blog_posts"."cover_media_id" > "media"."id" [delete: restrict, update: restrict]
+Ref "bookings_customer_id_fkey": "bookings"."customer_id" > "customers"."id" [delete: restrict, update: restrict]
+Ref "bookings_inquiry_id_fkey": "bookings"."inquiry_id" - "inquiries"."id" [delete: restrict, update: restrict]
+Ref "bookings_package_id_fkey": "bookings"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+Ref "bookings_trip_id_fkey": "bookings"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+Ref "destinations_cover_media_id_fkey": "destinations"."cover_media_id" > "media"."id" [delete: restrict, update: restrict]
+Ref "expenses_reviewed_by_id_fkey": "expenses"."reviewed_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "expenses_staff_assignment_id_fkey": "expenses"."staff_assignment_id" > "staff_assignments"."id" [delete: restrict, update: restrict]
+Ref "expenses_submitted_by_id_fkey": "expenses"."submitted_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "expenses_trip_advance_id_fkey": "expenses"."trip_advance_id" > "trip_advances"."id" [delete: restrict, update: restrict]
+Ref "expenses_trip_id_fkey": "expenses"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+Ref "expenses_voided_by_id_fkey": "expenses"."voided_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "faqs_package_id_fkey": "faqs"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+Ref "inquiries_customer_id_fkey": "inquiries"."customer_id" > "customers"."id" [delete: restrict, update: restrict]
+Ref "inquiries_package_id_fkey": "inquiries"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+Ref "itinerary_days_package_id_fkey": "itinerary_days"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+Ref "media_uploaded_by_id_fkey": "media"."uploaded_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "package_images_media_id_fkey": "package_images"."media_id" > "media"."id" [delete: restrict, update: restrict]
+Ref "package_images_package_id_fkey": "package_images"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+Ref "payments_booking_id_fkey": "payments"."booking_id" > "bookings"."id" [delete: restrict, update: restrict]
+Ref "payments_original_payment_id_fkey": "payments"."original_payment_id" > "payments"."id" [delete: restrict, update: restrict]
+Ref "payments_recorded_by_id_fkey": "payments"."recorded_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "payments_voided_by_id_fkey": "payments"."voided_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "permits_traveler_id_fkey": "permits"."traveler_id" > "travelers"."id" [delete: restrict, update: restrict]
+Ref "permits_trip_id_fkey": "permits"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+Ref "sessions_user_id_fkey": "sessions"."user_id" > "users"."id" [delete: restrict, update: cascade]
+Ref "staff_assignments_staff_member_id_fkey": "staff_assignments"."staff_member_id" > "staff_members"."id" [delete: restrict, update: restrict]
+Ref "staff_assignments_trip_id_fkey": "staff_assignments"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+Ref "staff_availability_staff_member_id_fkey": "staff_availability"."staff_member_id" > "staff_members"."id" [delete: restrict, update: cascade]
+Ref "staff_members_user_id_fkey": "staff_members"."user_id" - "users"."id" [delete: restrict, update: restrict]
+Ref "staff_payments_expense_id_fkey": "staff_payments"."expense_id" > "expenses"."id" [delete: restrict, update: restrict]
+Ref "staff_payments_recorded_by_id_fkey": "staff_payments"."recorded_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "staff_payments_staff_assignment_id_fkey": "staff_payments"."staff_assignment_id" > "staff_assignments"."id" [delete: restrict, update: restrict]
+Ref "staff_payments_voided_by_id_fkey": "staff_payments"."voided_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "testimonials_media_id_fkey": "testimonials"."media_id" > "media"."id" [delete: restrict, update: restrict]
+Ref "testimonials_package_id_fkey": "testimonials"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+Ref "travelers_booking_id_fkey": "travelers"."booking_id" > "bookings"."id" [delete: restrict, update: restrict]
+Ref "trek_packages_cover_media_id_fkey": "trek_packages"."cover_media_id" > "media"."id" [delete: restrict, update: restrict]
+Ref "trek_packages_destination_id_fkey": "trek_packages"."destination_id" > "destinations"."id" [delete: restrict, update: restrict]
+Ref "trips_package_id_fkey": "trips"."package_id" > "trek_packages"."id" [delete: restrict, update: restrict]
+Ref "trip_advances_issued_by_id_fkey": "trip_advances"."issued_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "trip_advances_settled_by_id_fkey": "trip_advances"."settled_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "trip_advances_staff_assignment_id_fkey": "trip_advances"."staff_assignment_id" > "staff_assignments"."id" [delete: restrict, update: restrict]
+Ref "trip_advances_trip_id_fkey": "trip_advances"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+Ref "trip_advances_voided_by_id_fkey": "trip_advances"."voided_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "trip_advance_returns_recorded_by_id_fkey": "trip_advance_returns"."recorded_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "trip_advance_returns_trip_advance_id_fkey": "trip_advance_returns"."trip_advance_id" > "trip_advances"."id" [delete: restrict, update: restrict]
+Ref "trip_advance_returns_voided_by_id_fkey": "trip_advance_returns"."voided_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "trip_incidents_reported_by_id_fkey": "trip_incidents"."reported_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "trip_incidents_resolved_by_id_fkey": "trip_incidents"."resolved_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "trip_incidents_staff_assignment_id_fkey": "trip_incidents"."staff_assignment_id" > "staff_assignments"."id" [delete: restrict, update: restrict]
+Ref "trip_incidents_trip_id_fkey": "trip_incidents"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+Ref "trip_tasks_assigned_staff_assignment_id_fkey": "trip_tasks"."assigned_staff_assignment_id" > "staff_assignments"."id" [delete: restrict, update: restrict]
+Ref "trip_tasks_completed_by_id_fkey": "trip_tasks"."completed_by_id" > "users"."id" [delete: restrict, update: restrict]
+Ref "trip_tasks_trip_id_fkey": "trip_tasks"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+Ref "trip_updates_corrects_update_id_fkey": "trip_updates"."corrects_update_id" > "trip_updates"."id" [delete: restrict, update: restrict]
+Ref "trip_updates_staff_assignment_id_fkey": "trip_updates"."staff_assignment_id" > "staff_assignments"."id" [delete: restrict, update: restrict]
+Ref "trip_updates_trip_id_fkey": "trip_updates"."trip_id" > "trips"."id" [delete: restrict, update: restrict]
+Ref "two_factor_user_id_fkey": "two_factor"."user_id" - "users"."id" [delete: restrict, update: cascade]
+
+TableGroup "iam_auth" {
+  "users"
+  "sessions"
+  "accounts"
+  "verifications"
+  "two_factor"
+  "account_audit"
+  "auth_rate_limits"
+  Note: 'Better Auth tables (users, sessions, accounts, verifications, two_factor, auth_rate_limits) plus account_audit.'
+}
+
+TableGroup "workforce" {
+  "staff_members"
+  "staff_availability"
+  Note: 'Field staff roster; optionally linked to a login user.'
+}
+
+TableGroup "catalog" {
+  "destinations"
+  "trek_packages"
+  "itinerary_days"
+  "package_images"
+  Note: 'Public trekking catalogue: destinations, packages, itinerary and images.'
+}
+
+TableGroup "reservations" {
+  "customers"
+  "inquiries"
+  "bookings"
+  "travelers"
+  Note: 'CRM and booking pipeline: customers, inquiries, bookings, travelers.'
+}
+
+TableGroup "trips" {
+  "trips"
+  "staff_assignments"
+  Note: 'Operational trips (departures) and staff assignments.'
+}
+
+TableGroup "operations" {
+  "trip_tasks"
+  "permits"
+  "trip_updates"
+  "trip_incidents"
+  Note: 'Trip checklist tasks, permits, field updates and incidents.'
+}
+
+TableGroup "finance" {
+  "payments"
+  "expenses"
+  "staff_payments"
+  "trip_advances"
+  "trip_advance_returns"
+  Note: 'Customer payments, expenses, staff payments and trip advances.'
+}
+
+TableGroup "content" {
+  "media"
+  "blog_posts"
+  "testimonials"
+  "faqs"
+  "business_profile"
+  Note: 'Media library, blog, testimonials, FAQs, business profile.'
+}
